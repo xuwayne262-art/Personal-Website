@@ -31,6 +31,7 @@ Node 20.9 or newer. No environment variables are needed.
 | Wallpapers | `wallpapers` in `site.ts`. The first one is the default. Photos work too. |
 | Companies | `watchlist` in `site.ts`. `rotate: true` puts one on the desk display. |
 | News sources | `src/config/feeds.ts` |
+| GitHub projects | Only the repositories named in `shown` in `app/api/github/route.ts` appear. Add a name there to show another. |
 | Notes | `content/notes/<name>.en.md` and `<name>.zh.md`. A new file is a new note. Folders are in `src/content/folders.ts`. |
 | Files app | `src/content/files.ts` |
 | Calendar | `src/content/week.ts`. An illustrative week, labelled as one. Keep real plans out of it. |
