@@ -1,0 +1,11 @@
+node_modules
+.next
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+tools/models/desk-raw.glb
+.vercel
+.DS_Store
+test-results
+__pycache__

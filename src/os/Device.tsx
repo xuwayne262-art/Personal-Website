@@ -1,0 +1,87 @@
+"use client";
+import { animate, useMotionValue } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { wallpapers } from "@/config/site";
+import { frontApp, osStores, type OS } from "@/store/os";
+import { usePrefs, useT, useUI } from "@/store/ui";
+import { screens } from "@/scene/stage";
+import { Ctx, local, type DeviceCtx } from "./ctx";
+import { AppWindow, poses } from "./Window";
+import { Home } from "./Home";
+import { StatusBar } from "./StatusBar";
+import { ControlCenter, NotificationCenter, Spotlight, Banner } from "./Overlays";
+
+/** One device's whole operating system, as ordinary HTML at the device's logical resolution. */
+export function Device({ kind, w, h }: { kind: OS["kind"]; w: number; h: number }) {
+  const root = useRef<HTMLDivElement>(null), use = osStores[kind], scroll = useMotionValue(0), active = useUI((s) => s.focus === kind);
+  const { theme, wallpaper, dim } = usePrefs(), wins = use((s) => s.wins), overlay = use((s) => s.overlay), t = useT();
+  const phone = kind === "iphone", st = phone ? (h < 600 ? 30 : 52) : 28, bar = phone ? 24 : 20;
+  const ctx = useMemo<DeviceCtx>(() => ({ kind, w, h, use, root, scroll, active, st, bar }), [kind, w, h, use, scroll, active, st, bar]);
+  const paper = wallpapers.find((x) => x.id === wallpaper) ?? wallpapers[0], light = paper.id === "paper";
+  const list = Object.values(wins).filter(Boolean).sort((a, b) => a!.at - b!.at), front = frontApp({ wins } as OS), frontWin = front ? wins[front]! : null;
+  const covered = !!frontWin && frontWin.mode === "full";
+  const [home, setHome] = useState(true);
+  useEffect(() => { if (overlay === "switcher") { scroll.set(0); if (!list.length) use.getState().setOverlay(null); } }, [overlay]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setHome(!covered || overlay === "switcher"); }, [covered, overlay]);
+
+  return (
+    <Ctx.Provider value={ctx}>
+      <div className={`os os-${kind}`} ref={(n) => { root.current = n; screens[kind] = n; }} data-theme={theme} data-short={(phone && h < 500) || undefined} data-wall={light ? "light" : "dark"} style={{ background: paper.css, ["--sat" as string]: `${st}px`, ["--dw" as string]: `${w}px`, ["--dh" as string]: `${h}px` }} lang={t.lang === "zh" ? "zh-CN" : "en"}
+        inert={!active || undefined} aria-label={phone ? "iPhone" : "iPad"} role="application">
+        <Home behind={!home} />
+        {list.map((x, i) => <AppWindow key={x!.id} win={x!} index={i} count={list.length} />)}
+        {overlay === "switcher" && <button className="sw-bg" aria-label={t("Back to Home Screen", "返回主屏幕")} onClick={() => use.getState().home()} />}
+        <StatusBar onDark={!covered && overlay !== "switcher" ? !light : overlay === "switcher" ? !light : theme === "dark"} />
+        {TopEdge()}
+        {HomeBar({ tone: covered ? theme : light ? "light" : "dark" })}
+        {overlay === "control" && <ControlCenter />}
+        {overlay === "notifications" && <NotificationCenter />}
+        {overlay === "spotlight" && <Spotlight />}
+        {active && <Banner />}
+        <div className="dim" style={{ opacity: (1 - dim) * 0.75 }} />
+      </div>
+    </Ctx.Provider>
+  );
+
+  function TopEdge() {
+    // pull down from the top: right side for Control Center, left for notifications
+    const start = (e: React.PointerEvent) => {
+      const p0 = local(ctx, e.clientX, e.clientY), side = p0.x > w * (phone ? 0.62 : 0.7) ? "control" : p0.x < w * (phone ? 0.38 : 0.3) ? "notifications" : null; if (!side) return;
+      const mm = (m: PointerEvent) => { if (local(ctx, m.clientX, m.clientY).y - p0.y > 26) { off(); use.getState().setOverlay(side); } };
+      const off = () => { removeEventListener("pointermove", mm); removeEventListener("pointerup", off); removeEventListener("pointercancel", off); };
+      addEventListener("pointermove", mm); addEventListener("pointerup", off); addEventListener("pointercancel", off);
+    };
+    return <div className="top-edge" onPointerDown={start} style={{ height: st - 8 }}>
+      <button aria-label={t("Notification Center", "通知中心")} onClick={() => use.getState().setOverlay(overlay === "notifications" ? null : "notifications")} />
+      <button aria-label={t("Control Center", "控制中心")} onClick={() => use.getState().setOverlay(overlay === "control" ? null : "control")} />
+    </div>;
+  }
+
+  function HomeBar({ tone }: { tone: "dark" | "light" }) {
+    const down = (e: React.PointerEvent) => {
+      e.preventDefault(); const S = use.getState(), id = frontApp(S); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      const p0 = local(ctx, e.clientX, e.clientY), pose = id ? poses.get(`${kind}:${id}`)?.mv : null, t0 = performance.now(), base = pose && { cx: pose.cx.get(), cy: pose.cy.get(), s: pose.s.get(), r: pose.r.get() };
+      let last = p0, vy = 0, vx = 0, tl = t0, axis = "";
+      const mm = (m: PointerEvent) => {
+        const p = local(ctx, m.clientX, m.clientY), now = performance.now(), dt = Math.max(1, now - tl); vx = vx * 0.6 + ((p.x - last.x) / dt) * 0.4; vy = vy * 0.6 + ((p.y - last.y) / dt) * 0.4; last = p; tl = now;
+        const dx = p.x - p0.x, dy = p.y - p0.y; if (!axis && Math.hypot(dx, dy) > 7) axis = Math.abs(dx) > Math.abs(dy) * 1.4 ? "x" : "y";
+        if (!pose || !base || !axis) return; for (const k of ["cx", "cy", "s", "r"] as const) pose[k].stop();
+        if (axis === "x") { pose.cx.set(base.cx + dx); return; }
+        const q = Math.min(1, Math.max(0, -dy) / h), s = 1 - 0.62 * (1 - Math.pow(1 - q, 1.7)); pose.s.set(base.s * s); pose.cx.set(base.cx + dx * 0.7); pose.cy.set(base.cy + dy * 0.62); pose.r.set(Math.max(base.r, Math.min(1, q * 9) * (phone ? 46 : 26)));
+      };
+      const up = () => {
+        removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); const dx = last.x - p0.x, dy = last.y - p0.y, idle = performance.now() - tl > 90; if (idle) { vx = 0; vy = 0; }
+        if (!axis) { if (S.overlay) S.setOverlay(null); else if (id) S.home(); return; }
+        if (axis === "x") {
+          const others = Object.values(S.wins).filter((x) => x!.id !== id).sort((a, b) => b!.at - a!.at); if (Math.abs(dx) > w * 0.18 && others[0]) { S.open(others[0]!.id); if (id) S.hide(id); return; }
+        } else if (-dy > 14 || vy < -0.2) {
+          if (Object.keys(S.wins).length && -dy > h * 0.16 && Math.abs(vy) < 0.25) { S.setOverlay("switcher"); return; }
+          if (-dy > h * 0.07 || vy < -0.35) { if (id) S.home(); else if (S.overlay) S.setOverlay(null); else if (Object.keys(S.wins).length) S.setOverlay("switcher"); return; }
+        }
+        if (pose && base) (["cx", "cy", "s", "r"] as const).forEach((k) => animate(pose[k], base[k], { type: "spring", stiffness: 340, damping: 34 }));
+      };
+      addEventListener("pointermove", mm); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    };
+    return <button className="home-bar" data-tone={tone} aria-label={t("Home. Swipe up and hold for the app switcher", "主屏幕。上滑并停留可打开应用切换器")} onPointerDown={down} onDoubleClick={() => Object.keys(use.getState().wins).length && use.getState().setOverlay("switcher")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); use.getState().home(); } }}><i /></button>;
+  }
+}
