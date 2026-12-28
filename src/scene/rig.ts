@@ -80,13 +80,6 @@ function monitorPose(s: Stage): Pose {
   const d = Math.max((15 * k) / (t * Math.min(asp, 1.7)), (13 * k) / t), y = yaw * 0.55, p = 16 * rad;
   return look(V(at.x + d * Math.cos(p) * Math.sin(y), at.y + d * Math.sin(p), at.z + d * Math.cos(p) * Math.cos(y)), at, V(0, 1, 0));
 }
-/** Walking round the car. Angles are kept to the side of it that is free of other things. */
-export const CAR_ARC: Record<LayoutName, [number, number]> = { wide: [-0.7, 2.7], tall: [-2.6, 0.8], phone: [-1.1, 1.1], land: [-0.6, 2.7] };
-export function carPose(s: Stage, az: number, el: number): Pose {
-  const { at, k } = rel(s, "car", 3.4), t = Math.tan((VIEWS[s.layout].fov * rad) / 2), asp = s.vw / s.vh;
-  const d = Math.max((16.5 * k) / (t * Math.min(asp, 1.9)), (10.5 * k) / t);
-  return look(V(at.x + d * Math.cos(el) * Math.sin(az), at.y + d * Math.sin(el), at.z + d * Math.cos(el) * Math.cos(az)), at, V(0, 1, 0));
-}
 export function casePose(s: Stage): Pose {
   const { at, yaw, k } = rel(s, "airpods", 3.0), t = Math.tan((VIEWS[s.layout].fov * rad) / 2), asp = s.vw / s.vh;
   const d = Math.max((6.4 * k) / (t * Math.min(asp, 1.5)), (6.2 * k) / t), y = yaw * 0.7, p = 22 * rad;

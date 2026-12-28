@@ -99,7 +99,7 @@ export function materials() {
     gold: P({ color: "#d9b36a", metalness: 1, roughness: 0.25 }),
     // the brick-built car carries its colours, and the light reaching each corner, in its vertices
     // (colour) and how open it is (alpha), so shine fades in the joints as daylight does
-    brick: open(P({ vertexColors: true, roughness: 0.24, clearcoat: 0.18, clearcoatRoughness: 0.08, specularIntensity: 0.7, envMapIntensity: 1.3, side: THREE.DoubleSide })),
+    brick: open(P({ vertexColors: true, roughness: 0.24, clearcoat: 0.06, clearcoatRoughness: 0.12, ior: 1.85, specularIntensity: 0.34, envMapIntensity: 1.3, side: THREE.DoubleSide })),
     rubber: open(P({ vertexColors: true, roughness: 0.62, specularIntensity: 0.6, envMapIntensity: 1, side: THREE.DoubleSide })),
     chrome: open(P({ vertexColors: true, metalness: 0.9, roughness: 0.22, envMapIntensity: 1.35, side: THREE.DoubleSide })),
     clear: P({ color: 0x4a4a4c, vertexColors: true, roughness: 0.04, transparent: true, opacity: 0.68, envMapIntensity: 1.2, side: THREE.DoubleSide, depthWrite: false }),

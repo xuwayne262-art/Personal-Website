@@ -5,9 +5,10 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { reducedNow, usePrefs, useUI, type Focus } from "@/store/ui";
-import { CAR_ARC, DESK, VIEWS, carPose, casePose, deskPose, devicePose, listenPose, marketPose, screenFrame, type Pose, type Stage } from "./rig";
+import { DESK, VIEWS, casePose, deskPose, devicePose, listenPose, marketPose, screenFrame, type Pose, type Stage } from "./rig";
 import { BUD_X, HINGE_Z, SEAM, SCREENS, layoutOf, place, type LayoutName } from "./placement";
 import { deskMaterial, materials, screenMaterial, studio, PAPER } from "./materials";
+import { Car, useCar } from "./car";
 import { glassRects, pods, screens, usePods, useStage, wake } from "./stage";
 import { SoftFocus } from "./softFocus";
 
@@ -19,7 +20,7 @@ const hinge = (x: number) => (x >= 1 ? 1 : 1 - Math.exp(-6 * x) * (Math.cos(7 * 
 const ease5 = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
-const LABEL = { ipad: ["iPad", "iPad"], iphone: ["iPhone", "iPhone"], monitor: ["Markets", "行情"], airpods: ["AirPods Pro", "AirPods Pro"], car: ["Ferrari F40", "法拉利 F40"] } as const;
+const LABEL = { ipad: ["iPad", "iPad"], iphone: ["iPhone", "iPhone"], monitor: ["Markets", "行情"], airpods: ["AirPods Pro", "AirPods Pro"], car: ["Ferrari F40, drag to drive", "法拉利 F40，拖动驾驶"] } as const;
 type Hit = keyof typeof LABEL;
 
 export default function Scene() {
@@ -52,9 +53,9 @@ function World({ low }: { low: boolean }) {
     const hits: THREE.Mesh[] = [];
     const hit = (n: Hit, parent: THREE.Object3D, w: number, h: number, d: number, y = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); m.name = n; m.position.y = y; parent.add(m); hits.push(m); };
     hit("ipad", g.ipad, 29, 22.4, 1); hit("iphone", g.iphone, 7.6, 15.4, 1.2); hit("monitor", g.monitor, 18.2, 12, 1.6); hit("monitor", g.monitor_stand, 9.5, 6, 7, 2.5); hit("airpods", g.airpods, 7, 5.6, 3.4); hit("car", g.car, 27.4, 8.2, 14.4, 4);
-    return { root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture>> };
+    return { car: new Car(g.car), root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture>> };
   }, []);
-  const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, az: 0.35, el: 0.27, taz: 0.35, tel: 0.27, hover: null as Hit | null, layout: "" as string, loaded: false });
+  const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, az: 0.35, el: 0.27, taz: 0.35, tel: 0.27, zoom: 1, tzoom: 1, hover: null as Hit | null, layout: "" as string, loaded: false });
 
   // studio light
   useEffect(() => { const rt = studio(gl); scene.environment = rt.texture; scene.environmentIntensity = 0.92; wake.fn = () => invalidate(); return () => { scene.environment = null; rt.dispose(); wake.fn = () => {}; }; }, [gl, scene, invalidate]);
@@ -83,20 +84,21 @@ function World({ low }: { low: boolean }) {
         // the car is the one object nobody has to wait for
         loader.load("/models/car.glb", (car) => {
           if (!live) return;
-          for (const n of [...car.scene.children]) { n.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const k = (m.material as THREE.Material).name; (m.material as THREE.Material).dispose(); m.material = kit.mats[k === "lens" ? "clear" : k] ?? kit.mats.brick; }); kit.g.car.add(n); }
+          kit.car.attach(car.scene, kit.mats);
           invalidate();
         }, undefined, () => {});
         // compile the glass shader while nothing is moving, so the first panel opens without a hitch
         setTimeout(() => { if (!live || low) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMaterial()); m.position.set(0, -50, 0); gl.compileAsync(m, cam, scene).finally(() => { m.geometry.dispose(); }); }, 900);
       }));
     }, undefined, () => useUI.getState().set({ webgl: false }));
-    return () => { live = false; kit.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); Object.values(kit.mats).forEach((m) => m.dispose()); Object.values(kit.tex).forEach((t) => t!.dispose()); };
+    return () => { live = false; kit.car.dispose(); kit.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); Object.values(kit.mats).forEach((m) => m.dispose()); Object.values(kit.tex).forEach((t) => t!.dispose()); };
   }, [kit, invalidate]);
 
   // arrange for this viewport
   useEffect(() => {
     const M = place(stage.layout);
     for (const [n, o] of Object.entries(kit.g)) { o.visible = !!M[n]; if (M[n]) { o.matrix.copy(M[n]); o.matrixWorldNeedsUpdate = true; } }
+    kit.car.reset(stage);
     const [w, d, z] = DESK[stage.layout]; kit.desk.scale.set(w, 1, d); kit.desk.position.set(0, 0, z);
     const use = (t: THREE.Texture) => { (kit.desk.material as THREE.Material).dispose(); kit.desk.material = deskMaterial(t); kit.desk.visible = true; invalidate(); };
     const have = kit.tex[stage.layout]; if (have) use(have);
@@ -114,21 +116,32 @@ function World({ low }: { low: boolean }) {
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && !reducedNow()) { st.current.tx = (e.clientX / stage.vw) * 2 - 1; st.current.ty = (e.clientY / stage.vh) * 2 - 1; invalidate(); }
-      if (e.target === el && useUI.getState().focus !== "car") show(pick(e), e); else show(null);
+      if (e.target === el && useUI.getState().focus !== "car" && !drive?.on) show(pick(e), e); else show(null);
     };
     let down: { x: number; y: number } | null = null, turn: { id: number; x: number; y: number; vx: number; t: number } | null = null;
-    const arc = CAR_ARC[stage.layout], swing = (dx: number, dy: number) => { const s = st.current; s.taz = clamp(s.taz - dx, arc[0], arc[1]); s.tel = clamp(s.tel + dy, 0.07, 1); invalidate(); };
-    const pd = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; if (useUI.getState().focus === "car") { turn = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, t: e.timeStamp }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; } };
-    const pull = (e: PointerEvent) => { if (!turn || e.pointerId !== turn.id) return; const k = 4.4 / Math.min(stage.vw, 900), dx = (e.clientX - turn.x) * k, dt = Math.max(1, e.timeStamp - turn.t); turn.vx = turn.vx * 0.5 + (dx / dt) * 0.5; swing(dx, (e.clientY - turn.y) * k * 0.6); turn.x = e.clientX; turn.y = e.clientY; turn.t = e.timeStamp; };
-    const drop = (e: PointerEvent) => { if (turn && e.pointerId === turn.id) { if (e.timeStamp - turn.t < 60) swing(turn.vx * 190, 0); turn = null; el.style.cursor = "grab"; } };
+    const swing = (dx: number, dy: number) => { const s = st.current; s.taz -= dx; s.tel = clamp(s.tel + dy, 0.07, 1.42); invalidate(); };
+    const zoom = (k: number) => { const s = st.current; s.tzoom = clamp(s.tzoom * k, 0.75, 2.1); invalidate(); };
+    // on the desk, a drag that starts on the car drives it; in the car view two fingers or the wheel come closer
+    let drive: { id: number; on: boolean; t: number } | null = null; const fingers = new Map<number, { x: number; y: number }>(), floor = new THREE.Plane(), at = new THREE.Vector3();
+    const ground = (e: PointerEvent) => { v.set((e.clientX / stage.vw) * 2 - 1, 1 - (e.clientY / stage.vh) * 2); ray.setFromCamera(v, cam); floor.set(new THREE.Vector3(0, 1, 0), -3 * kit.car.k); return ray.ray.intersectPlane(floor, at); };
+    const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const wheel = (e: WheelEvent) => { if (useUI.getState().focus === "car") { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0014))); } };
+    const steer = (e: PointerEvent) => {
+      if (!drive || e.pointerId !== drive.id || !down) return; if (!drive.on && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) return; const g = ground(e); if (!g) return;
+      if (!drive.on) { drive.on = true; kit.car.grab(g.x, g.z); show(null); el.style.cursor = "grabbing"; } else kit.car.dragTo(g.x, g.z, Math.max(0.004, (e.timeStamp - drive.t) / 1000)); drive.t = e.timeStamp;
+    };
+    const pd = (e: PointerEvent) => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size > 1) { down = null; if (turn) turn.vx = 0; return; } if (useUI.getState().focus === "desk" && pick(e) === "car") { drive = { id: e.pointerId, on: false, t: e.timeStamp }; el.setPointerCapture(e.pointerId); } down = { x: e.clientX, y: e.clientY }; if (useUI.getState().focus === "car") { turn = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, t: e.timeStamp }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; } };
+    const pull = (e: PointerEvent) => { steer(e); const f = fingers.get(e.pointerId); if (f) { const was = fingers.size === 2 ? spread() : 0; f.x = e.clientX; f.y = e.clientY; if (fingers.size === 2) { if (was && useUI.getState().focus === "car") zoom(spread() / was); if (turn) { turn.x = e.clientX; turn.y = e.clientY; } return; } } if (!turn || e.pointerId !== turn.id) return; const k = 4.4 / Math.min(stage.vw, 900), dx = (e.clientX - turn.x) * k, dt = Math.max(1, e.timeStamp - turn.t); turn.vx = turn.vx * 0.5 + (dx / dt) * 0.5; swing(dx, (e.clientY - turn.y) * k * 0.6); turn.x = e.clientX; turn.y = e.clientY; turn.t = e.timeStamp; };
+    const drop = (e: PointerEvent) => { fingers.delete(e.pointerId); if (drive?.id === e.pointerId) { if (drive.on) { kit.car.release(e.timeStamp - drive.t > 90); down = null; el.style.cursor = "default"; } drive = null; } if (turn && e.pointerId === turn.id) { if (e.timeStamp - turn.t < 60) swing(turn.vx * 190, 0); turn = null; el.style.cursor = "grab"; } };
     const keys = (e: KeyboardEvent) => { if (useUI.getState().focus !== "car") return; const d = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.14], ArrowDown: [0, -0.14] }[e.key]; if (d) { e.preventDefault(); swing(d[0], d[1]); } };
     const pu = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return; const h = pick(e), ui = useUI.getState(); show(null);
+      if (ui.focus === "car") { const p = kit.car.partAt(ray); if (p) { if (p !== "body") useCar.getState().toggle(p); return; } }
       if (!h) { if (ui.focus !== "desk") ui.setFocus("desk"); return; }
       ui.setFocus(h === "monitor" ? "market" : h);
     };
-    addEventListener("pointermove", move); el.addEventListener("pointerdown", pd); el.addEventListener("pointermove", pull); el.addEventListener("pointerup", drop); el.addEventListener("pointercancel", drop); el.addEventListener("pointerup", pu); addEventListener("keydown", keys);
-    return () => { removeEventListener("keydown", keys); el.removeEventListener("pointermove", pull); el.removeEventListener("pointerup", drop); el.removeEventListener("pointercancel", drop); removeEventListener("pointermove", move); el.removeEventListener("pointerdown", pd); el.removeEventListener("pointerup", pu); };
+    addEventListener("pointermove", move); el.addEventListener("pointerdown", pd); el.addEventListener("pointermove", pull); el.addEventListener("pointerup", drop); el.addEventListener("pointercancel", drop); el.addEventListener("pointerup", pu); addEventListener("keydown", keys); el.addEventListener("wheel", wheel, { passive: false });
+    return () => { el.removeEventListener("wheel", wheel); removeEventListener("keydown", keys); el.removeEventListener("pointermove", pull); el.removeEventListener("pointerup", drop); el.removeEventListener("pointercancel", drop); removeEventListener("pointermove", move); el.removeEventListener("pointerdown", pd); el.removeEventListener("pointerup", pu); };
   }, [gl, cam, kit, stage, invalidate]);
 
   const glass = useRef(new Map<string, { mesh: THREE.Mesh; key: string }>());
@@ -155,11 +168,12 @@ function World({ low }: { low: boolean }) {
     if (s.key !== key) {
       const resized = s.key && !s.key.startsWith(ui.focus + stage.layout) ? false : true;
       s.from = s.key ? { pos: cam.position.clone(), quat: cam.quaternion.clone() } : null; s.p = !s.from || resized || reduced ? 1 : 0; s.key = key;
-      s.dur = ui.focus === "airpods" ? 1.25 : 1.15; if (ui.focus === "car") { const a = CAR_ARC[stage.layout]; s.az = s.taz = clamp(stage.layout === "tall" ? -0.35 : stage.layout === "phone" ? 0.35 : 0.72, a[0], a[1]); s.el = s.tel = 0.3; }
+      s.dur = ui.focus === "airpods" ? 1.25 : 1.15; if (ui.focus === "car") { const b = kit.car.best(stage); s.az = s.taz = b.az; s.el = b.el; s.tel = Math.min(b.el, 0.3); s.zoom = s.tzoom = 1; }
     }
     if (s.p < 1) { s.p = Math.min(1, s.p + dt / s.dur); busy = true; }
-    if (ui.focus === "car") { const k = 1 - Math.exp(-dt * 7); s.az += (s.taz - s.az) * k; s.el += (s.tel - s.el) * k; if (Math.abs(s.taz - s.az) + Math.abs(s.tel - s.el) > 0.0008) busy = true; }
-    const e = inOut(s.p), to = ui.focus === "car" ? carPose(stage, s.az, s.el) : target(ui.focus, stage, s.px, s.py, kit.buds.r);
+    if (ui.focus === "car") { const k = 1 - Math.exp(-dt * 7); s.az += (s.taz - s.az) * k; const up = kit.car.clear(stage, s.az, s.tel, s.tzoom); s.el += (up - s.el) * k; s.zoom += (s.tzoom - s.zoom) * k; if (Math.abs(s.taz - s.az) + Math.abs(up - s.el) + Math.abs(s.tzoom - s.zoom) > 0.0012) busy = true; }
+    if (kit.car.update(dt)) busy = true;
+    const e = inOut(s.p), to = ui.focus === "car" ? kit.car.view(stage, s.az, s.el, s.zoom) : target(ui.focus, stage, s.px, s.py, kit.buds.r);
     if (s.from && s.p < 1) { cam.position.lerpVectors(s.from.pos, to.pos, e); cam.quaternion.slerpQuaternions(s.from.quat, to.quat, e); }
     else { cam.position.copy(to.pos); cam.quaternion.copy(to.quat); }
     // the earbud passes close to the lens; everywhere else a far near-plane keeps depth precise
