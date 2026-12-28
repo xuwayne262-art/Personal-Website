@@ -17,6 +17,7 @@ import { frontApp, osStores } from "@/store/os";
 import { pods, screens, usePods, useStage, wake } from "@/scene/stage";
 import { usePrefs, useT, useUI, type Focus } from "@/store/ui";
 import { Panel } from "@/spatial/Panel";
+import { CarCard } from "@/spatial/CarCard";
 import { Gadgets } from "@/spatial/Gadgets";
 import { RocketCard } from "@/spatial/RocketCard";
 import { Work } from "@/spatial/Work";
@@ -92,7 +93,7 @@ export default function Experience() {
         {(focus !== "desk" || panels) && !work && !(settledFull && inApp) && !(short && panels && !inDevice && focus !== "car" && focus !== "rocket") && <motion.button key="back" className="to-desk glass-lite" data-panels={(panels && !inDevice && focus !== "car" && focus !== "rocket") || undefined} data-full={settledFull} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.5 } }} exit={{ opacity: 0 }} onClick={() => (inDevice || focus === "car" || focus === "rocket" ? go("desk") : clear())} aria-label={t("Back to the desk", "返回桌面")}><ChevronDown /><span>{t("Desk", "桌面")}</span></motion.button>}
         {focus === "airpods" && pod === "playing" && <motion.button key="skip" className="skip glass-lite" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.6 } }} exit={{ opacity: 0 }} onClick={() => { pods.speed = 12; wake.fn(); }}>{t("Skip", "跳过")}</motion.button>}
         {focus === "rocket" && <RocketCard key="rocket" />}
-        {focus === "car" && <motion.div key="car" className="car-tag glass-lite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.9 } }} exit={{ opacity: 0 }}><b>{t("Ferrari F40", "法拉利 F40")}</b><span>{t("Drag to look around", "拖动可环视")}</span><small>{t("LEGO set 10248. LDraw model by", "乐高 10248，LDraw 模型作者")} <a href="https://library.ldraw.org/omr" target="_blank" rel="noreferrer">Magnus Forsberg</a>, CC BY 2.0</small></motion.div>}
+        {focus === "car" && <CarCard key="car" />}
       </AnimatePresence>
 
       {on && stage && <Gadgets stage={stage} onDisconnect={leave} />}
