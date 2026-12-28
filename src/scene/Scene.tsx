@@ -9,6 +9,7 @@ import { CAR_ARC, DESK, VIEWS, carPose, casePose, deskPose, devicePose, listenPo
 import { BUD_X, HINGE_Z, SEAM, SCREENS, layoutOf, place, type LayoutName } from "./placement";
 import { deskMaterial, materials, screenMaterial, studio, PAPER } from "./materials";
 import { glassRects, pods, screens, usePods, useStage, wake } from "./stage";
+import { ROCKET_STAGES, flight, launch, makeRocket, onFlight, rocketView, useFlight, type Rocket } from "./rocket";
 import { SoftFocus } from "./softFocus";
 
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
@@ -19,7 +20,7 @@ const hinge = (x: number) => (x >= 1 ? 1 : 1 - Math.exp(-6 * x) * (Math.cos(7 * 
 const ease5 = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
-const LABEL = { ipad: ["iPad", "iPad"], iphone: ["iPhone", "iPhone"], monitor: ["Markets", "行情"], airpods: ["AirPods Pro", "AirPods Pro"], car: ["Ferrari F40", "法拉利 F40"] } as const;
+const LABEL = { ipad: ["iPad", "iPad"], iphone: ["iPhone", "iPhone"], monitor: ["Markets", "行情"], airpods: ["AirPods Pro", "AirPods Pro"], car: ["Ferrari F40", "法拉利 F40"], rocket: ["Starship", "星舰"] } as const;
 type Hit = keyof typeof LABEL;
 
 export default function Scene() {
@@ -44,20 +45,20 @@ function World({ low }: { low: boolean }) {
   const kit = useMemo(() => {
     const root = new THREE.Group(), gain = { ipad: { value: 0.3 }, iphone: { value: 0.3 }, monitor: { value: 0.28 } };
     const mats = materials(); const plain = mats.white.clone(); plain.vertexColors = false;
-    const g = Object.fromEntries(["ipad", "ipad_stand", "iphone", "iphone_stand", "monitor", "monitor_stand", "pencil", "airpods", "car"].map((n) => { const o = new THREE.Group(); o.name = n; o.matrixAutoUpdate = false; root.add(o); return [n, o]; }));
+    const g = Object.fromEntries(["ipad", "ipad_stand", "iphone", "iphone_stand", "monitor", "monitor_stand", "pencil", "airpods", "car", "rocket"].map((n) => { const o = new THREE.Group(); o.name = n; o.matrixAutoUpdate = false; root.add(o); return [n, o]; }));
     const lid = new THREE.Group(), lidIn = new THREE.Group(); lid.position.set(0, SEAM, HINGE_Z); lidIn.position.set(0, -SEAM, -HINGE_Z); lid.add(lidIn);
     const buds = { l: new THREE.Group(), r: new THREE.Group() };
     g.airpods.add(lid, buds.l, buds.r); buds.l.position.set(-BUD_X, 1, 0); buds.r.position.set(BUD_X, 1, 0);
     const desk = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)); desk.renderOrder = -1; root.add(desk);
     const hits: THREE.Mesh[] = [];
     const hit = (n: Hit, parent: THREE.Object3D, w: number, h: number, d: number, y = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); m.name = n; m.position.y = y; parent.add(m); hits.push(m); };
-    hit("ipad", g.ipad, 29, 22.4, 1); hit("iphone", g.iphone, 7.6, 15.4, 1.2); hit("monitor", g.monitor, 18.2, 12, 1.6); hit("monitor", g.monitor_stand, 9.5, 6, 7, 2.5); hit("airpods", g.airpods, 7, 5.6, 3.4); hit("car", g.car, 27.4, 8.2, 14.4, 4);
-    return { root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture>> };
+    hit("ipad", g.ipad, 29, 22.4, 1); hit("iphone", g.iphone, 7.6, 15.4, 1.2); hit("monitor", g.monitor, 18.2, 12, 1.6); hit("monitor", g.monitor_stand, 9.5, 6, 7, 2.5); hit("airpods", g.airpods, 7, 5.6, 3.4); hit("car", g.car, 27.4, 8.2, 14.4, 4); hit("rocket", g.rocket, 12.6, 31, 8, 14.6);
+    return { root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, rocket: null as Rocket | null, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture>> };
   }, []);
   const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, az: 0.35, el: 0.27, taz: 0.35, tel: 0.27, hover: null as Hit | null, layout: "" as string, loaded: false });
 
   // studio light
-  useEffect(() => { const rt = studio(gl); scene.environment = rt.texture; scene.environmentIntensity = 0.92; wake.fn = () => invalidate(); return () => { scene.environment = null; rt.dispose(); wake.fn = () => {}; }; }, [gl, scene, invalidate]);
+  useEffect(() => { const rt = studio(gl); scene.environment = rt.texture; scene.environmentIntensity = 0.92; wake.fn = () => invalidate(); onFlight(() => invalidate()); return () => { scene.environment = null; rt.dispose(); wake.fn = () => {}; }; }, [gl, scene, invalidate]);
 
   // geometry
   useEffect(() => {
@@ -86,11 +87,12 @@ function World({ low }: { low: boolean }) {
           for (const n of [...car.scene.children]) { n.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const k = (m.material as THREE.Material).name; (m.material as THREE.Material).dispose(); m.material = kit.mats[k === "lens" ? "clear" : k] ?? kit.mats.brick; }); kit.g.car.add(n); }
           invalidate();
         }, undefined, () => {});
+        loader.load("/models/rocket.glb", (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); invalidate(); }, undefined, () => {});
         // compile the glass shader while nothing is moving, so the first panel opens without a hitch
         setTimeout(() => { if (!live || low) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMaterial()); m.position.set(0, -50, 0); gl.compileAsync(m, cam, scene).finally(() => { m.geometry.dispose(); }); }, 900);
       }));
     }, undefined, () => useUI.getState().set({ webgl: false }));
-    return () => { live = false; kit.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); Object.values(kit.mats).forEach((m) => m.dispose()); Object.values(kit.tex).forEach((t) => t!.dispose()); };
+    return () => { live = false; kit.rocket?.dispose(); kit.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); Object.values(kit.mats).forEach((m) => m.dispose()); Object.values(kit.tex).forEach((t) => t!.dispose()); };
   }, [kit, invalidate]);
 
   // arrange for this viewport
@@ -125,6 +127,7 @@ function World({ low }: { low: boolean }) {
     const pu = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return; const h = pick(e), ui = useUI.getState(); show(null);
       if (!h) { if (ui.focus !== "desk") ui.setFocus("desk"); return; }
+      if (h === "rocket" && ui.focus === "rocket") { launch(); return; }
       ui.setFocus(h === "monitor" ? "market" : h);
     };
     addEventListener("pointermove", move); el.addEventListener("pointerdown", pd); el.addEventListener("pointermove", pull); el.addEventListener("pointerup", drop); el.addEventListener("pointercancel", drop); el.addEventListener("pointerup", pu); addEventListener("keydown", keys);
@@ -148,6 +151,12 @@ function World({ low }: { low: boolean }) {
       if (pods.t === 1 && pods.dir === 1) { pods.dir = 0; usePods.getState().set("connected"); }
       if (pods.t === 0 && pods.dir === -1) { pods.dir = 0; usePods.getState().set("idle"); }
     }
+    // ---- Starship clock
+    if (flight.on) {
+      flight.T += dt * flight.speed; busy = true; if (flight.T >= flight.seconds) { flight.T = 0; flight.on = false; flight.speed = 1; }
+      const n = flight.on ? ROCKET_STAGES.findLastIndex((x) => flight.T >= x[0]) : -1; if (useFlight.getState().stage !== n) useFlight.setState({ stage: n, flown: useFlight.getState().flown || !flight.on });
+    }
+    kit.rocket?.pose(flight.T, cam);
     // ---- camera
     s.px += (s.tx - s.px) * (1 - Math.exp(-dt * 4)); s.py += (s.ty - s.py) * (1 - Math.exp(-dt * 4));
     if (Math.abs(s.tx - s.px) + Math.abs(s.ty - s.py) > 0.002 && ui.focus === "desk") busy = true;
@@ -159,7 +168,7 @@ function World({ low }: { low: boolean }) {
     }
     if (s.p < 1) { s.p = Math.min(1, s.p + dt / s.dur); busy = true; }
     if (ui.focus === "car") { const k = 1 - Math.exp(-dt * 7); s.az += (s.taz - s.az) * k; s.el += (s.tel - s.el) * k; if (Math.abs(s.taz - s.az) + Math.abs(s.tel - s.el) > 0.0008) busy = true; }
-    const e = inOut(s.p), to = ui.focus === "car" ? carPose(stage, s.az, s.el) : target(ui.focus, stage, s.px, s.py, kit.buds.r);
+    const e = inOut(s.p), to = ui.focus === "car" ? carPose(stage, s.az, s.el) : ui.focus === "rocket" ? rocketView(stage, flight.T, reduced) : target(ui.focus, stage, s.px, s.py, kit.buds.r);
     if (s.from && s.p < 1) { cam.position.lerpVectors(s.from.pos, to.pos, e); cam.quaternion.slerpQuaternions(s.from.quat, to.quat, e); }
     else { cam.position.copy(to.pos); cam.quaternion.copy(to.quat); }
     // the earbud passes close to the lens; everywhere else a far near-plane keeps depth precise

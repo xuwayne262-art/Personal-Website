@@ -6,7 +6,7 @@ import { useStage, pods, usePods } from "@/scene/stage";
 
 /** The address bar follows the desk: / , /ipad/stocks , /iphone , /market , /airpods , /work */
 const pathNow = () => {
-  const u = useUI.getState(); if (u.work) return "/work"; if (u.focus === "desk") return "/"; if (u.focus === "market" || u.focus === "airpods" || u.focus === "car") return `/${u.focus}`;
+  const u = useUI.getState(); if (u.work) return "/work"; if (u.focus === "desk") return "/"; if (u.focus === "market" || u.focus === "airpods" || u.focus === "car" || u.focus === "rocket") return `/${u.focus}`;
   const a = frontApp(osStores[u.focus].getState()); return `/${u.focus}${a ? `/${a}` : ""}`;
 };
 let applying = false;
@@ -14,7 +14,7 @@ export function apply(path: string, search = "") {
   const [a, b] = path.split("/").filter(Boolean), ui = useUI.getState(); applying = true;
   try {
     if (a === "work") { ui.set({ work: true }); return; }
-    ui.set({ work: false }); let f = (["ipad", "iphone", "market", "airpods", "car"].includes(a) ? a : "desk") as Focus; if (f === "ipad" && useStage.getState().stage?.phone) f = "iphone";
+    ui.set({ work: false }); let f = (["ipad", "iphone", "market", "airpods", "car", "rocket"].includes(a) ? a : "desk") as Focus; if (f === "ipad" && useStage.getState().stage?.phone) f = "iphone";
     if (f === "ipad" || f === "iphone") { const S = osStores[f].getState(); if (b && b in apps && visible(b as AppId)) { const q = Object.fromEntries(new URLSearchParams(search)); if (frontApp(S) !== b || Object.keys(q).length) S.open(b as AppId, Object.keys(q).length ? q : undefined); } else if (frontApp(S)) S.home(); }
     if (f !== ui.focus) { if (f === "desk") useUI.setState({ focus: f, gadgets: [] }); else ui.setFocus(f); }
     if (f === "airpods" && usePods.getState().state === "idle") connect();
