@@ -6,7 +6,7 @@ import anchors from "./anchors.json";
 export type LayoutName = keyof typeof layouts;
 export type DeviceName = "ipad" | "iphone" | "monitor";
 interface Spot { pos: number[]; yaw: number; tilt: number; roll: number; scale: number; portrait?: boolean; stand?: boolean }
-export const layoutOf = (n: LayoutName) => layouts[n] as unknown as Partial<Record<"ipad" | "iphone" | "airpods" | "monitor" | "pencil" | "car", Spot>>;
+export const layoutOf = (n: LayoutName) => layouts[n] as unknown as Partial<Record<"ipad" | "iphone" | "airpods" | "monitor" | "pencil" | "car" | "rocket", Spot>>;
 
 const rad = Math.PI / 180;
 const T = (x: number, y: number, z: number) => new Matrix4().makeTranslation(x, y, z);
@@ -33,6 +33,7 @@ export function place(name: LayoutName) {
     } else if (n === "monitor") { out.monitor = mul(base, T(0, 7.9, -0.9), Rx(-c.tilt)); out.monitor_stand = base; }
     else if (n === "airpods") out.airpods = mul(base, T(0, 2.36, 0));
     else if (n === "car") out.car = base;
+    else if (n === "rocket") out.rocket = base;
     else if (n === "pencil") out.pencil = mul(base, T(0, 0.39, 0));
   }
   return out;
@@ -45,12 +46,12 @@ export const SCREENS: Record<DeviceName, { w: number; h: number; z: number; r: n
   monitor: { w: 16.7, h: 10.1, z: 0.329, r: 0.3, bw: 17.6, bh: 11 },
 };
 /** The baked light map's footprint on the desk: width, depth, centre z. */
-export const DESK: Record<LayoutName, [number, number, number]> = { wide: [110, 72, 2], tall: [76, 84, 6], phone: [40, 44, 3], land: [64, 40, 2] };
+export const DESK: Record<LayoutName, [number, number, number]> = { wide: [122, 88, 0], tall: [76, 84, 6], phone: [40, 44, 3], land: [68, 58, -2] };
 
 /** Opening view per layout: what to look at, from which direction, and how much must stay in frame. */
 export const VIEWS: Record<LayoutName, { target: [number, number, number]; pitch: number; hw: number; hh: number; fov: number }> = {
-  wide: { target: [-1.5, 8.4, 1], pitch: 23, hw: 36.5, hh: 18, fov: 24 },
-  tall: { target: [0.6, 10, 4], pitch: 28, hw: 21.5, hh: 26.5, fov: 24 },
-  phone: { target: [0, 6.4, 1], pitch: 24, hw: 8.4, hh: 15.6, fov: 24 },
-  land: { target: [-0.9, 7.6, 0], pitch: 18, hw: 18, hh: 10.6, fov: 24 },
+  wide: { target: [-3.18, 10.06, 1], pitch: 23.77, hw: 38.67, hh: 18, fov: 24 },
+  tall: { target: [-1.19, 10.72, 4], pitch: 28.24, hw: 21.7, hh: 26, fov: 24 },
+  phone: { target: [-0.83, 5.22, 1], pitch: 24.92, hw: 9.07, hh: 17.5, fov: 24 },
+  land: { target: [-1.96, 7.94, 0], pitch: 17, hw: 18, hh: 12, fov: 24 },
 };

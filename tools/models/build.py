@@ -391,6 +391,8 @@ def build_all():
     reset(); ipad(); rest, tilt = ipad_stand(); iphone(); phone_stand(); monitor(); pencil(); airpods()
     return rest, tilt
 
+# heights of the moving pieces while the stack stands ready, as in src/scene: mount 16.2 m, booster 72.3 m, at 1:500
+RISE = {"booster": 3.24, "fin": 3.24, "ship": 17.7, "flap": 17.7, "carriage": 21.6, "arm": 21.6}
 def place(L, rest):
     """World matrices per object for a layout: identical maths lives in src/scene/placement.ts."""
     R = lambda d, a: Matrix.Rotation(math.radians(d), 4, a); T = Matrix.Translation
@@ -419,9 +421,9 @@ def place(L, rest):
             for k in OUT:
                 if k.startswith(("case_", "lid_")): M[k] = dev
         elif n == "pencil": M["pencil"] = base @ T((0, .39, 0))
-        elif n == "car":
+        elif n == "rocket":
             for k in OUT:
-                if k.startswith("car_"): M[k] = base @ R(-90, "X")  # the importer stands it on its nose
+                if k.startswith("rocket:"): M[k] = base @ T((0, RISE.get(k[7:].split("__")[0].split("_")[0], 0), 0)) @ R(-90, "X") @ OUT[k].matrix_basis  # the importer lays it on its back
     return M
 
 def export():
@@ -438,12 +440,13 @@ def export():
     tris = {o.name: sum(len(q.vertices) - 2 for q in o.data.polygons) for o in bpy.context.scene.objects}
     print(tris, sum(tris.values()), os.path.getsize(p))
 
-DESK = {"wide": (110, 72, 2.0), "tall": (76, 84, 6), "phone": (40, 44, 3), "land": (64, 40, 2)}
+DESK = {"wide": (122, 88, 0), "tall": (76, 84, 6), "phone": (40, 44, 3), "land": (68, 58, -2)}
 def shadows(which):
+    """Everything that stays put. The car carries its own shadow, because visitors move it."""
     rest, _ = build_all(); L = json.load(open(os.path.join(ROOT, "src/scene/layouts.json")))[which]
-    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "tools/models/car-raw.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "tools/models/rocket-raw.glb"))
     for o in list(bpy.context.selected_objects):
-        if o.type == "MESH": o.parent = None; OUT[o.name] = o
+        if o.type == "MESH": o.parent = None; o.name = "rocket:" + o.name; OUT[o.name] = o
     M = place(L, rest)
     for o in list(bpy.context.scene.objects):
         if o.name not in M: bpy.data.objects.remove(o); continue
