@@ -72,7 +72,7 @@
 .os[data-wall=dark] .icon-name{text-shadow:0 1px 5px rgba(0,0,0,.45)}
 
 /* a short phone: a little tighter, nothing left out */
-.snug .home-main{padding-top:8px!important;gap:18px!important}.snug .widget{aspect-ratio:1.3!important}.snug .app-icon{width:58px;height:58px}.snug .grid{gap:14px 0}.snug .icon{gap:5px}.snug .dock{padding:11px 12px;border-radius:32px;margin-bottom:12px}.snug .search-pill{margin-bottom:10px}
+.snug .home-main{padding-top:8px!important;gap:18px!important}.snug .grid{gap:16px 0}.snug .dock{padding:11px 12px;border-radius:36px;margin-bottom:12px}.snug .search-pill{margin-bottom:10px}.low .search-pill{display:none}.tiny.roomy .widget{aspect-ratio:1.12!important}
 .os-iphone[data-short] .cc{left:auto;width:min(620px,100% - 44px);top:calc(var(--sat) + 8px);grid-template-columns:repeat(8,1fr)}.os-iphone[data-short] .cc-music{grid-column:1/-1;padding:9px 15px}.os-iphone[data-short] .cc-t{height:58px;padding:0 10px}.os-iphone[data-short] .cc-t span{width:36px;height:36px}.os-iphone[data-short] .cc-s{height:130px}.os-iphone[data-short] .cc{gap:10px;max-height:calc(100% - var(--sat) - 16px);overflow-y:auto}
 .status-phone[data-short]~.st-back{left:74px;top:6px}
 .os-iphone:has(.win[data-id=safari]:not([inert])) .st-back{color:#16171a}.os-ipad:has(.win[data-id=safari]:not([inert],[data-float])) .home-bar i{background:#0b0b0c}

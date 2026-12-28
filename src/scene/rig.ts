@@ -27,9 +27,10 @@ export function measure(vw: number, vh: number, coarse: boolean): Stage {
   if (phone) { const w = vw > vh ? 402 : Math.max(vw, vh * pasp); iphone = { w, h: w / pasp, fw: vw, fh: vh, cw: Math.max(vw, vh * pasp) }; }
   else iphone = { w: 402, h: 402 / pasp, fw: 402, fh: 402 / pasp };
   const m = { w: 640, h: 640 * (SCREENS.monitor.h / SCREENS.monitor.w) };
-  // close enough in shape: keep one layout from desk to hand and let perspective take up the slack, so nothing reflows on the way
-  const same = (d: { w: number; h: number; fw: number; fh: number; cw?: number }) => ({ ...d, keep: Math.abs(Math.log((d.w / d.h) / (d.fw / d.fh))) < 0.24 });
-  return { vw, vh, layout, phone, full, dom: { ipad: same(ipad), iphone: same(iphone), monitor: same({ ...m, fw: m.w, fh: m.h }) } };
+  // close enough in shape: keep one layout from desk to hand and let perspective take up the slack, so nothing reflows on the way.
+  // On a phone the iPhone is the main thing on the desk, so its screen is never stretched there to match the browser's shape.
+  const same = (d: { w: number; h: number; fw: number; fh: number; cw?: number }, slack = 0.24) => ({ ...d, keep: Math.abs(Math.log((d.w / d.h) / (d.fw / d.fh))) < slack });
+  return { vw, vh, layout, phone, full, dom: { ipad: same(ipad), iphone: same(iphone, phone ? 0.02 : 0.24), monitor: same({ ...m, fw: m.w, fh: m.h }) } };
 }
 
 /** The on-screen rectangle a focused device's display should land on. */

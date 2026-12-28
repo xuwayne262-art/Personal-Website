@@ -27,7 +27,7 @@ export function Device({ kind, w, h }: { kind: OS["kind"]; w: number; h: number 
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className={`os os-${kind}${!phone && h > w ? " tall" : phone && h > w && (w < 350 || h < 640) ? " tiny" : phone && h > w && h < 760 ? " snug" : ""}`} ref={(n) => { root.current = n; screens[kind] = n; }} data-theme={theme} data-slide={(!overlay && ["left", "right"].includes(wins[fullApp({ wins })!]?.via ?? "")) || undefined} data-short={phone && h < 500 ? (h < 372 ? "less" : true) : undefined} data-wall={light ? "light" : "dark"} style={{ background: paper.css, ["--sat" as string]: `${st}px`, ["--dw" as string]: `${w}px`, ["--dh" as string]: `${h}px` }} lang={t.lang === "zh" ? "zh-CN" : "en"}
+      <div className={`os os-${kind}${!phone && h > w ? " tall" : phone && h > w && (w < 350 || h < 640) ? (h < 590 ? " tiny" : " tiny roomy") : phone && h > w && h < 760 ? (h < 712 ? " snug low" : " snug") : ""}`} ref={(n) => { root.current = n; screens[kind] = n; }} data-theme={theme} data-slide={(!overlay && ["left", "right"].includes(wins[fullApp({ wins })!]?.via ?? "")) || undefined} data-short={phone && h < 500 ? (h < 372 ? "less" : true) : undefined} data-wall={light ? "light" : "dark"} style={{ background: paper.css, ["--sat" as string]: `${st}px`, ["--dw" as string]: `${w}px`, ["--dh" as string]: `${h}px` }} lang={t.lang === "zh" ? "zh-CN" : "en"}
         inert={!active || undefined} aria-label={phone ? "iPhone" : "iPad"} role="region">
         <Home behind={!home} />
         {list.map((x, i) => <AppWindow key={x.id} win={x} index={i} count={list.length} />)}
