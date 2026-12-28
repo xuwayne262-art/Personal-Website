@@ -26,7 +26,7 @@ Node 20.9 or newer. No environment variables are needed.
 | --- | --- |
 | Name, intro, links, interests, skills | `src/config/site.ts` |
 | LinkedIn | `links.linkedin` in `site.ts`. Empty hides the app and every button. |
-| Résumé | Put the PDF in `public/files`, set `links.resume`. Empty hides it. |
+| Résumé | `node tools/resume.mjs` prints it from `site.ts`. To use your own PDF, put it in `public/files` and set `links.resume`. Empty hides it. |
 | Headshot | Put a 3:4 photo and a square crop in `public/img`, set `person.headshot` and `person.avatar`. Empty shows the WX monogram. |
 | Wallpapers | `wallpapers` in `site.ts`. The first one is the default. Photos work too. |
 | Companies | `watchlist` in `site.ts`. `rotate: true` puts one on the desk display. |
@@ -95,6 +95,14 @@ python tools/audio/compose.py
 `tools/fixtures/server.mjs` serves invented prices and headlines for testing layouts offline. The site never uses it unless you point the test variables at it.
 
 ## Credits
+
+The desk has a few objects that do things: drag the Ferrari to drive it (tap it to open the doors, front, engine cover and lamps), tap the Starship to launch it and watch both stages come back to the tower, pick up the pencil to draw on the desk, and use the moon button to turn the lights down. From the iPad you can go straight to the iPhone, and the app you were in comes with you.
+
+The Ideas app is a brainstorming board: two topics make one question, visitors add their own notes, and the board can be put into an email they send themselves. Its questions, and the page on working with AI, are in `src/content/ideas.ts`.
+
+Jobs are in `src/config/site.ts` and appear in About Me, LinkedIn, Quick View and the résumé. The résumé is the page `/resume`; after changing anything on it, run `node tools/resume.mjs` with the site running to print the PDF again.
+
+The Starship is an original 1:500 model made from published dimensions (`tools/models/rocket.py`). It is unofficial and not connected with SpaceX.
 
 Models (except the car), desk lighting, music, app icons and interface code were made for this project. The Ferrari F40 is LEGO set 10248 as an LDraw model by Magnus Forsberg, built from the LDraw Parts Library, both under CC BY 2.0; `tools/models/car.py` converts, colours and lights it. LEGO and Ferrari are marks of their owners. Instagram and Spotify logo paths: Simple Icons (CC0). The Spotify panel is Spotify's own embed. Fonts: Inter (OFL). Icons inside apps: Lucide (ISC). Charts without a key: TradingView.
 

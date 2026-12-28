@@ -5,7 +5,9 @@ import { site, type L } from "@/config/site";
 import type { AppId } from "@/store/ui";
 
 export interface AppProps { params?: Record<string, string>; host: "ipad" | "iphone" | "space" }
-const lazy = (f: () => Promise<{ default: ComponentType<AppProps> }>) => dynamic(f, { ssr: false, loading: () => <div className="app-loading" /> });
+const code: (() => Promise<unknown>)[] = [];
+const lazy = (f: () => Promise<{ default: ComponentType<AppProps> }>) => (code.push(f), dynamic(f, { ssr: false, loading: () => <div className="app-loading" /> }));
+export const preload = () => code.forEach((f) => void f().catch(() => {}));
 
 export const apps: Record<AppId, { name: L; view: ComponentType<AppProps>; pop?: boolean; tint?: string }> = {
   safari: { name: { en: "Safari", zh: "Safari 浏览器" }, view: lazy(() => import("@/apps/Safari")) },
@@ -19,12 +21,13 @@ export const apps: Record<AppId, { name: L; view: ComponentType<AppProps>; pop?:
   settings: { name: { en: "Settings", zh: "设置" }, view: lazy(() => import("@/apps/Settings")) },
   linkedin: { name: { en: "LinkedIn", zh: "领英" }, view: lazy(() => import("@/apps/LinkedIn")) },
   github: { name: { en: "GitHub", zh: "GitHub" }, view: lazy(() => import("@/apps/GitHub")), pop: true },
+  ideas: { name: { en: "Ideas", zh: "灵感" }, view: lazy(() => import("@/apps/Ideas")), pop: true },
   photos: { name: { en: "Photos", zh: "照片" }, view: lazy(() => import("@/apps/Photos")), pop: true },
   instagram: { name: { en: "Instagram", zh: "Instagram" }, view: lazy(() => import("@/apps/Instagram")), pop: true },
   spotify: { name: { en: "Spotify", zh: "Spotify" }, view: lazy(() => import("@/apps/Spotify")), pop: true },
 };
 export const visible = (id: AppId) => (id === "linkedin" ? !!site.links.linkedin : id === "github" ? !!site.links.github : id === "mail" ? !!site.links.email : id === "instagram" ? !!site.links.instagram : id === "spotify" ? !!site.links.spotify : id === "photos" ? site.photos.length > 0 : true);
 export const homeApps: Record<"ipad" | "iphone", { grid: AppId[]; dock: AppId[] }> = {
-  ipad: { grid: (["news", "calendar", "photos", "files", "instagram", "linkedin", "github", "settings"] as AppId[]).filter(visible), dock: (["safari", "about", "stocks", "notes", "spotify", "mail"] as AppId[]).filter(visible) },
-  iphone: { grid: (["about", "stocks", "news", "calendar", "photos", "files", "instagram", "linkedin", "github", "settings"] as AppId[]).filter(visible), dock: (["safari", "notes", "spotify", "mail"] as AppId[]).filter(visible) },
+  ipad: { grid: (["news", "calendar", "photos", "files", "instagram", "linkedin", "github", "settings"] as AppId[]).filter(visible), dock: (["safari", "about", "ideas", "stocks", "notes", "spotify", "mail"] as AppId[]).filter(visible) },
+  iphone: { grid: (["about", "ideas", "stocks", "news", "calendar", "photos", "files", "instagram", "linkedin", "github", "settings"] as AppId[]).filter(visible), dock: (["safari", "notes", "spotify", "mail"] as AppId[]).filter(visible) },
 };

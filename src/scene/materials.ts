@@ -36,18 +36,50 @@ export function studio(gl: THREE.WebGLRenderer) {
   return rt;
 }
 
-export const PAPER = new THREE.Color("#f1f1f2");
+/** The same room after dark: one warm lamp overhead and a cool window to the side. */
+export function lamplight(gl: THREE.WebGLRenderer) {
+  const s = new THREE.Scene(), all: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
+  const add = (g: THREE.BufferGeometry, color: THREE.Color, side: THREE.Side = THREE.DoubleSide) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side })); s.add(m); all.push(m); return m; };
+  const card = (w: number, h: number, pos: [number, number, number], v: number, tint: string) => { const m = add(new THREE.PlaneGeometry(w, h), new THREE.Color(tint).multiplyScalar(v)); m.position.set(...pos); m.lookAt(0, 0, 0); };
+  add(new THREE.SphereGeometry(60, 32, 24), new THREE.Color("#0b0d14").multiplyScalar(1.6), THREE.BackSide);
+  const floor = add(new THREE.CircleGeometry(40, 40), new THREE.Color("#5a4a38").multiplyScalar(0.5)); floor.rotation.x = -Math.PI / 2; floor.position.y = -4;
+  card(17, 13, [-10, 34, 2], 8.5, "#ffe3c2"); card(7, 28, [40, 13, 4], 2.6, "#a9c4ff"); card(4, 24, [-42, 10, 8], 1.8, "#93aeff"); card(12, 40, [-36, 16, -28], 1.5, "#b9ccff"); card(20, 3, [0, 20, 36], 1.7, "#ffeedd");
+  const pm = new THREE.PMREMGenerator(gl), rt = pm.fromScene(s, 0.012); pm.dispose(); all.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }); return rt;
+}
+
+export const PAPER = new THREE.Color("#f1f1f2"), NIGHT = new THREE.Color("#0c0c10");
+/** 0 by day, 1 with the lights down. Shared by every surface that is not lit by the studio. */
+export const dusk = { value: 0 };
+/** What throws light onto the desk after dark. Positions are on the desk, in centimetres. */
+export const glow = {
+  lamp: { value: 0 }, heart: { value: new THREE.Vector3(0, 0, 40) },
+  screens: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) }, // x, z, reach, strength
+  beam: { value: new THREE.Vector4(0, 0, 1, 0) }, lit: { value: 0 }, // nose x, z, heading x, z
+  fire: { value: new THREE.Vector3(0, 0, 0) },
+  rest: { value: new THREE.Vector4(0, 0, 1, 0) }, held: { value: 0 }, tip: { value: new THREE.Vector4() },
+};
 
 /** The desk is the background: same colour, multiplied by light baked in Cycles, so there is no edge to find. */
 export function deskMaterial(map: THREE.Texture) {
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, paper: { value: PAPER }, shade: { value: new THREE.Color("#8d9099") }, k: { value: 1 } },
-    vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader: `uniform sampler2D map; uniform vec3 paper,shade; uniform float k; varying vec2 vUv;
+    uniforms: { map: { value: map }, paper: { value: PAPER }, dark: { value: NIGHT }, size: { value: new THREE.Vector2(1, 1) }, shade: { value: new THREE.Color("#8d9099") }, k: { value: 1 }, n: dusk, ...glow },
+    vertexShader: "varying vec2 vUv,w; void main(){ vUv=uv; vec4 p=modelMatrix*vec4(position,1.); w=p.xz; gl_Position=projectionMatrix*viewMatrix*p; }",
+    fragmentShader: `uniform sampler2D map; uniform vec2 size; uniform vec3 paper,shade,dark,heart,fire; uniform float k,n,lamp,lit,held; uniform vec4 screens[3],beam,rest,tip; varying vec2 vUv,w;
+      float seg(vec2 p,vec2 a,vec2 b,out float t){ vec2 d=b-a; t=clamp(dot(p-a,d)/max(dot(d,d),1e-4),0.,1.); return length(p-a-d*t); }
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       void main(){ float l=pow(texture2D(map,vUv).r,2.2); l=mix(1.,l,k);
+        // the pencil's own shade leaves with it, and a softer one follows its tip
+        if(held>0.){ vec2 r=w-rest.xy; r=vec2(dot(r,rest.zw),dot(r,vec2(-rest.w,rest.z))); float m=(1.-smoothstep(9.,11.5,abs(r.x)))*(1.-smoothstep(1.5,3.4,abs(r.y))); vec2 side=vec2(-rest.w,rest.z), st=vec2(1.,-1.)/size; float f=clamp((r.y+4.4)/8.8,0.,1.);
+          float a=pow(texture2D(map,vUv+side*(-4.4-r.y)*st).r,2.2), b=pow(texture2D(map,vUv+side*(4.4-r.y)*st).r,2.2); l=mix(l,mix(a,b,f),m*held);
+          float t,d=seg(w,tip.xy,tip.zw,t); l*=1.-.32*held*(1.-t)*exp(-pow(d/(.26+t*1.9),2.)); }
         // occluded light keeps a trace of the room's cooler fill
         vec3 c=paper*mix(shade*.42,vec3(1.),clamp(l,0.,1.));
+        if(n>0.){
+          float q=length((w-heart.xy)*vec2(1.,1.25))/heart.z, pool=lamp*pow(max(0.,1.-q*q),2.2); vec3 e=vec3(1.,.78,.55)*pool*.46;
+          for(int i=0;i<3;i++){ vec4 s=screens[i]; float d=length((w-s.xy)*vec2(.8,1.))/s.z; e+=vec3(.55,.68,1.)*s.w*exp(-d*d*3.); }
+          if(lit>0.){ vec2 r=w-beam.xy; float a=dot(r,beam.zw), b=abs(dot(r,vec2(-beam.w,beam.z))); e+=vec3(1.,.84,.58)*lit*smoothstep(-.6,1.6,a)*exp(-a/15.)*exp(-pow(b/(1.5+max(a,0.)*.34),2.)); }
+          if(fire.z>0.){ float d=length(w-fire.xy); e+=vec3(1.,.44,.13)*fire.z*(.9*exp(-d*d/90.)+.35*exp(-d/20.)); }
+          vec2 rim=smoothstep(vec2(0.),vec2(.2),min(vUv,1.-vUv)); c=mix(c,dark+c*e*rim.x*rim.y,n); }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
         gl_FragColor.rgb+=(h(gl_FragCoord.xy)-.5)/255.; }`,

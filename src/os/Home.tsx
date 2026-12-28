@@ -46,10 +46,10 @@ export function Home({ behind }: { behind: boolean }) {
 }
 
 function Icon({ id, i, dock, onOpen, onMenu }: { id: AppId; i: number; dock: boolean; onOpen: () => void; onMenu: (x: number, y: number) => void }) {
-  const d = useDevice(), t = useT(), hold = useRef<ReturnType<typeof setTimeout>>(undefined), held = useRef(false), shown = d.use((s) => !!s.wins[id]?.shown);
+  const d = useDevice(), t = useT(), hold = useRef<ReturnType<typeof setTimeout>>(undefined), held = useRef(false);
   const name = t.l(apps[id].name);
   return (
-    <button className="icon" style={{ ["--i" as string]: i }} data-icon={id} data-open={shown || undefined} aria-label={name}
+    <button className="icon" style={{ ["--i" as string]: i }} data-icon={id} aria-label={name}
       onPointerDown={(e) => { held.current = false; const p = local(d, e.clientX, e.clientY); hold.current = setTimeout(() => { held.current = true; onMenu(p.x, p.y); }, 460); }}
       onPointerMove={(e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 5) clearTimeout(hold.current); }} onPointerUp={() => clearTimeout(hold.current)} onPointerCancel={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
       onClick={() => { if (held.current) { held.current = false; return; } onOpen(); }} onContextMenu={(e) => { e.preventDefault(); clearTimeout(hold.current); const p = local(d, e.clientX, e.clientY); onMenu(p.x, p.y); }}>
@@ -72,7 +72,7 @@ function IconMenu({ id, x, y, onClose, open }: { id: AppId; x: number; y: number
     settings: [[t("Wallpaper", "墙纸"), { page: "wallpaper" }], [t("Language", "语言"), { page: "language" }]],
   };
   const W = 236; return (
-    <div className="ctx-menu glass" ref={ref} role="menu" style={{ left: Math.min(d.w - W - 12, Math.max(12, x - 40)), top: Math.min(d.h - 210, y + 42), width: W }}>
+    <div className="ctx-menu glass" ref={ref} role="menu" style={{ left: Math.min(d.w - W - 12, Math.max(12, x - 40)), width: W, ...(y > d.h * 0.62 ? { bottom: d.h - y + 46, transformOrigin: "20% 100%" } : { top: y + 42 }) }}>
       <button role="menuitem" onClick={() => go()}>{t("Open", "打开")} {t.l(apps[id].name)}</button>
       {extra[id]?.map(([n, p]) => <button role="menuitem" key={n} onClick={() => go(p)}>{n}</button>)}
       {apps[id].pop && d.kind === "ipad" && <button role="menuitem" onClick={() => { onClose(); useUI.getState().popOut(id); }}>{t("Float Above the Desk", "悬浮在桌面上方")}</button>}

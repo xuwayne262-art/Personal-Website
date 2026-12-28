@@ -3,10 +3,12 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { L } from "@/config/site";
 
-export type Focus = "desk" | "ipad" | "iphone" | "market" | "airpods" | "car" | "rocket";
+export type Focus = "desk" | "ipad" | "iphone" | "market" | "airpods" | "car" | "rocket" | "pencil";
+/** Views that are about one object and nothing else. */
+export const alone = (f: Focus) => f === "car" || f === "rocket" || f === "pencil";
 /** Glass panels that float over the desk. Any of them can be open at once; the last one is in front. */
 export type Gadget = "market" | "audio";
-export type AppId = "safari" | "about" | "stocks" | "news" | "notes" | "files" | "calendar" | "mail" | "settings" | "linkedin" | "github" | "instagram" | "spotify" | "photos";
+export type AppId = "safari" | "about" | "stocks" | "news" | "notes" | "files" | "calendar" | "mail" | "settings" | "linkedin" | "github" | "instagram" | "spotify" | "photos" | "ideas";
 export type Lang = "en" | "zh";
 export type Quality = "auto" | "high" | "low";
 
@@ -22,7 +24,7 @@ export const usePrefs = create<Prefs>()(persist((set) => ({ ...defaults, set: (p
 
 export interface Note { id: number; title: string; body?: string; app?: AppId; at: number }
 interface UI {
-  focus: Focus; touched: boolean; work: boolean; ready: boolean; webgl: boolean | null;
+  focus: Focus; night: boolean; touched: boolean; work: boolean; ready: boolean; webgl: boolean | null;
   /** where a spatial app window came from, so it can be sent back */
   spatial: { id: AppId; x: number; y: number; w: number; h: number; z: number; min: boolean }[];
   gadgets: Gadget[]; gz: Partial<Record<Gadget, number>>; addGadget: (g: Gadget) => void; dropGadget: (g: Gadget) => void;
@@ -33,7 +35,7 @@ interface UI {
 }
 let nid = 0, z = 1;
 export const useUI = create<UI>((set, get) => ({
-  focus: "desk", touched: false, work: false, ready: false, webgl: null, spatial: [], gadgets: [], gz: {}, notes: [], banner: null,
+  focus: "desk", night: false, touched: false, work: false, ready: false, webgl: null, spatial: [], gadgets: [], gz: {}, notes: [], banner: null,
   setFocus: (focus) => { const g = focus === "market" ? "market" : focus === "airpods" ? "audio" : null; set({ focus, touched: true }); if (g) get().addGadget(g); },
   addGadget: (g) => { if (get().gadgets.at(-1) !== g || (get().gz[g] ?? 0) < z) set({ gadgets: [...get().gadgets.filter((x) => x !== g), g], gz: { ...get().gz, [g]: ++z } }); },
   dropGadget: (g) => { const gadgets = get().gadgets.filter((x) => x !== g), f = get().focus; set({ gadgets, ...(!gadgets.length && (f === "market" || f === "airpods") ? { focus: "desk" } : {}) }); },

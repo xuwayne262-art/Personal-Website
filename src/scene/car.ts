@@ -53,6 +53,8 @@ function push(A: Foot, B: Foot): [number, number] | null {
 export class Car {
   /** where it stands now, in desk centimetres */
   x = 0; z = 0; yaw = 0; k = 1;
+  /** how bright its lamps are, 0 to 1 */
+  light = 0;
   readonly parts: THREE.Mesh[] = [];
   private node: Record<string, THREE.Object3D> = {}; private turn: Record<string, { a: number; v: number }> = {}; 
   private lamp = new THREE.MeshBasicMaterial({ color: 0x2a2a28, toneMapped: false }); private glow: THREE.Mesh[] = []; private faces: THREE.Object3D[] = []; private shadow: THREE.Mesh;
@@ -169,7 +171,7 @@ export class Car {
       if (still) { t.a = goal; t.v = 0; } else if (Math.abs(goal - t.a) + Math.abs(t.v) > 0.0006) { for (let i = 0; i < 4; i++) { const q = dt / 4; t.v += (h.k * (goal - t.a) - h.c * t.v) * q; t.a += t.v * q; } if (t.a < 0) { t.a = 0; t.v *= -0.22; } busy = true; } else { t.a = goal; t.v = 0; }
       g.rotation[h.axis] = h.to * rad * t.a;
     }
-    const lit = this.turn.lamp_0 ? clamp((this.turn.lamp_0.a - 0.55) / 0.45, 0, 1) : 0; this.lamp.color.setRGB(0.1 + lit * 2.2, 0.1 + lit * 1.75, 0.095 + lit * 1.05); for (const q of this.faces) q.visible = this.turn.lamp_0.a > 0.12; for (const q of this.glow) { q.visible = lit > 0.01; ((q.material as THREE.ShaderMaterial).uniforms.k as { value: number }).value = lit; }
+    const lit = this.turn.lamp_0 ? clamp((this.turn.lamp_0.a - 0.55) / 0.45, 0, 1) : 0; this.light = lit; this.lamp.color.setRGB(0.1 + lit * 2.2, 0.1 + lit * 1.75, 0.095 + lit * 1.05); for (const q of this.faces) q.visible = this.turn.lamp_0.a > 0.12; for (const q of this.glow) { q.visible = lit > 0.01; ((q.material as THREE.ShaderMaterial).uniforms.k as { value: number }).value = lit; }
     for (let i = 0; i < 4; i++) { const w = this.node[`wheel_${i}`]; if (w) { w.rotation.order = "YZX"; w.rotation.y = w.position.x > 0 ? this.steer : 0; w.rotation.z = this.roll; } }
     this.write(); return busy;
   }

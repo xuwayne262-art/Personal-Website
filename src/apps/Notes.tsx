@@ -6,12 +6,14 @@ import gfm from "remark-gfm";
 import { noteFolders } from "@/content/folders";
 import { useNotes } from "@/lib/content";
 import { useT } from "@/store/ui";
+import { places } from "@/store/os";
 import type { AppProps } from "@/os/registry";
 import { Header, useSize } from "./ui";
 
 export default function Notes({ params }: AppProps) {
   const notes = useNotes(), t = useT(), [ref, w] = useSize(), narrow = w < 660, [id, setId] = useState<string | null>(params?.note ?? null), [folder, setFolder] = useState("all"), [q, setQ] = useState(""), [open, setOpen] = useState(!!params?.note);
   useEffect(() => { if (params?.note) { setId(params.note); setOpen(true); } }, [params]);
+  useEffect(() => { places.notes = open && id ? { note: id } : undefined; }, [open, id]);
   const list = useMemo(() => (notes ?? []).filter((n) => (folder === "all" || n.folder === folder) && (!q || (n[t.lang].title + n[t.lang].body).toLowerCase().includes(q.toLowerCase()))), [notes, folder, q, t.lang]);
   const cur = notes?.find((n) => n.id === id) ?? (narrow ? undefined : list[0]), date = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(t.locale, { month: "long", day: "numeric", year: "numeric" });
   const folders = noteFolders.filter((f) => notes?.some((n) => n.folder === f.id));

@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { site } from "@/config/site";
+import { Ctx } from "@/os/ctx";
 
 /** The small round picture: the photo when there is one, the monogram when there is not. */
 export function Avatar() {
@@ -10,8 +11,8 @@ export function Avatar() {
 
 /** Live width of an app's own window, so a small floating window behaves like a phone. */
 export function useSize(): [React.RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement>(null), [w, set] = useState(() => (typeof window === "undefined" ? 1000 : Math.min(1000, window.innerWidth)));
-  useEffect(() => { const e = ref.current!; set(e.clientWidth); const o = new ResizeObserver(() => set(e.clientWidth)); o.observe(e); return () => o.disconnect(); }, []);
+  const ref = useRef<HTMLDivElement>(null), device = useContext(Ctx), [w, set] = useState(() => device?.w ?? (typeof window === "undefined" ? 1000 : Math.min(1000, window.innerWidth)));
+  useLayoutEffect(() => { const e = ref.current!; set(e.clientWidth); const o = new ResizeObserver(() => set(e.clientWidth)); o.observe(e); return () => o.disconnect(); }, []);
   return [ref, w];
 }
 export function Header({ title, sub, left, right, large }: { title: ReactNode; sub?: ReactNode; left?: ReactNode; right?: ReactNode; large?: boolean }) {

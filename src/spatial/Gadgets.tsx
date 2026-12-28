@@ -6,7 +6,7 @@ import Stocks from "@/apps/Stocks";
 import { usePods } from "@/scene/stage";
 import type { Stage } from "@/scene/rig";
 import { osStores } from "@/store/os";
-import { useT, useUI, type Gadget } from "@/store/ui";
+import { alone, useT, useUI, type Gadget } from "@/store/ui";
 import { AudioPanel } from "./AudioPanel";
 import { Panel } from "./Panel";
 
@@ -38,7 +38,7 @@ export function Gadgets({ stage, onDisconnect }: { stage: Stage; onDisconnect: (
   const t = useT(), focus = useUI((s) => s.focus), work = useUI((s) => s.work), wanted = useUI((s) => s.gadgets), gz = useUI((s) => s.gz), pod = usePods((s) => s.state), { addGadget: add, dropGadget: drop, setFocus } = useUI.getState();
   const open = wanted.filter((g) => g !== "audio" || pod === "connected"), at = arrange(stage.vw, stage.vh, stage.phone || stage.vh < 500, open);
   // panels step aside while you use a device, look at the car or put the earbud in, and are there when you come back
-  const away = work || focus === "ipad" || focus === "iphone" || focus === "car" || focus === "rocket" || pod === "playing" || (pod === "returning" && focus === "airpods");
+  const away = work || focus === "ipad" || focus === "iphone" || alone(focus) || pod === "playing" || (pod === "returning" && focus === "airpods");
   const names: Record<Gadget, string> = { market: t("Markets", "行情"), audio: "AirPods" };
   const base = (g: Gadget) => ({ ...at[g]!, id: g, z: gz[g] ?? 0, depth: open.length - 1 - open.indexOf(g), away, label: names[g], onFocus: () => add(g), onClose: () => drop(g) });
   const shut = (g: Gadget) => at[g]!.folded && <Folded name={names[g]} onOpen={() => add(g)} />;

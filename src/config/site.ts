@@ -32,6 +32,7 @@ export const site = {
       "i study business economics and biology at uc san diego.",
       "i built ucsdplans to make choosing classes a little easier. more than 1,000 students used it within its first month.",
       "i’m interested in artificial intelligence, financial markets, and building products that solve problems i experience myself.",
+      "i like to brainstorm, and i work with ai the whole way through. this website started as a conversation with it.",
       "lately, i’ve been following the semiconductor industry and learning piano.",
     ],
     zh: [
@@ -39,6 +40,7 @@ export const site = {
       "我在加州大学圣迭戈分校读商业经济学，辅修生物学。",
       "我做了 UCSDPlans，想让选课这件事简单一点。上线第一个月，就有 1,000 多名学生用过它。",
       "我对人工智能和金融市场感兴趣，也喜欢做产品，去解决自己真实遇到的问题。",
+      "我喜欢头脑风暴，也习惯全程和 AI 一起工作。这个网站就是从和它的一次对话开始的。",
       "最近在关注半导体行业，也在学钢琴。",
     ],
   },
@@ -54,8 +56,8 @@ export const site = {
     instagram: "https://www.instagram.com/hereswaynex/",
     /** The contact address already published on ucsdplans.com/about. */
     email: "xuwayne262@gmail.com",
-    /** Put a PDF in /public/files and name it here ("/files/wayne-xu-resume.pdf"). */
-    resume: "",
+    /** Printed from the /resume page by tools/resume.mjs. Run it again after changing anything it shows, or put your own PDF here. */
+    resume: "/files/wayne-xu-resume.pdf",
   },
 
   /** The playlist in the Spotify panel: the id is the part of its link after /playlist/. */
@@ -72,6 +74,18 @@ export const site = {
     /** Repositories the GitHub app leaves out. They stay as visible on github.com as they were. */
     hidden: ["AIArchive", "triton-path-ai"],
   },
+
+  /** Newest first. Shown in About Me, LinkedIn, Quick View and the résumé. */
+  experience: [
+    { role: { en: "Founder and developer", zh: "创始人与开发者" }, org: { en: "UCSDPlans", zh: "UCSDPlans" }, kind: { en: "Self-employed", zh: "自主创业" }, from: "2025-05", to: "2026-12", place: { en: "San Diego, remote", zh: "圣迭戈，远程" },
+      did: { en: "Created a course planning platform for UC San Diego students. More than 1,000 people used it in its first month.", zh: "为 UC San Diego 学生打造选课规划平台，上线首月用户超过 1,000 人。" }, skill: { en: "Forward deployed engineering", zh: "前线部署工程（FDE）" } },
+    { role: { en: "Assistant", zh: "助理" }, org: { en: "Guotai Haitong Securities", zh: "国泰海通证券" }, kind: { en: "Internship", zh: "实习" }, from: "2026-08", to: "2026-10", place: { en: "Shanghai", zh: "上海" },
+      did: { en: "Supported company screening and due diligence in the semiconductor sector.", zh: "协助半导体行业的公司筛选与尽职调查。" }, skill: { en: "Information and industry research", zh: "信息研究与行业研究" } },
+    { role: { en: "Research assistant", zh: "研究助理" }, org: { en: "ZheShang Securities", zh: "浙商证券" }, kind: { en: "Internship", zh: "实习" }, from: "2025-08", to: "2025-10", place: { en: "Shenzhen", zh: "深圳" },
+      did: { en: "Helped keep track of clients.", zh: "协助跟进客户。" } },
+    { role: { en: "Member", zh: "队员" }, org: { en: "iGEM", zh: "iGEM 国际基因工程机器大赛" }, kind: { en: "Part-time", zh: "兼职" }, from: "2022-09", to: "2023-11", place: { en: "Paris, hybrid", zh: "巴黎，混合办公" },
+      did: { en: "Gold medalist.", zh: "获得金牌。" } },
+  ] as { role: L; org: L; kind: L; from: string; to: string; place: L; did: L; skill?: L }[],
 
   interests: [
     { en: "Entrepreneurship", zh: "创业" }, { en: "Artificial intelligence", zh: "人工智能" },

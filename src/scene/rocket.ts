@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { rumble } from "@/lib/sound";
 import { VIEWS, layoutOf, place } from "./placement";
 import type { Pose, Stage } from "./rig";
+import { dusk, glow } from "./materials";
 import hinges from "./rocket-hinges.json";
 
 /**
@@ -36,6 +37,8 @@ const bX = curve([[3, 0], [5, 2.4], [6.4, 9], [7.6, 11], [9.2, 6], [10.6, 1.1], 
 const bTilt = curve([[3, 0], [4.8, -0.07], [5.6, -0.5], [6.6, -1.5], [7.8, -0.45], [9, 0.16], [10.2, -0.1], [11.1, 0]]);
 const sY = curve([[UP, 45], [5.6, 56], [6.4, 82], [7.4, 140]]), sX = curve([[UP, 2.4], [7.4, 16]]);
 const rY = curve([[11.8, 84], [13.2, 42], [14.4, 17], [15.3, 6.2], [16.2, 1.2], [16.5, 1.2], [17.4, 0]]), rX = curve([[11.8, 11], [13.6, 5], [15, 2.4], [16.1, 0]]);
+/** On a narrow screen the ship comes home from closer in, so it stays in the picture. */
+let close = 1;
 const flop = curve([[14, 1], [14.7, 0.45], [15.25, -0.1], [16, 0]]);
 const carriage = curve([[0, 24.5], [5.5, 24.5], [8, 17.35], [11.7, 17.35], [12.7, 14.55], [13.2, 14.55], [15.2, 25.7], [16.5, 25.7], [17.4, 24.5]]);
 const arms = curve([[0, 0.2], [1.1, 0.72], [10.5, 0.72], [11.25, 0], [12.7, 0], [13.2, 0.7], [15.5, 0.62], [16.25, 0], [17.4, 0], [18, 0.2]]);
@@ -49,7 +52,7 @@ function shipAt(T: number, o: P) {
   if (T <= UP) { boosterAt(T, o); o.pos.add(v1.set(0, SHIP, 0).applyQuaternion(o.quat)); return o; }
   if (T < 9.5) { o.quat.setFromAxisAngle(Z, -0.07 - 0.16 * step(T, 5, 7)); o.pos.set(sX(T) + 0.6, BASE + SHIP + sY(T), 0); return o; }
   const k = flop(T), c = 5; o.quat.copy(I).slerp(belly, Math.abs(k)); if (k < 0) o.quat.invert();
-  o.pos.set(0, c, 0).applyQuaternion(o.quat); o.pos.set(rX(T) - o.pos.x, BASE + SHIP + rY(T) + c - o.pos.y, rX(T) * 0.25 - o.pos.z); return o;
+  o.pos.set(0, c, 0).applyQuaternion(o.quat); const x = rX(T) * close; o.pos.set(x - o.pos.x, BASE + SHIP + rY(T) + c - o.pos.y, x * 0.25 - o.pos.z); return o;
 }
 
 // ---- how you see it
@@ -171,20 +174,20 @@ export function makeRocket(src: THREE.Object3D, root: THREE.Object3D): Rocket {
   const list = puffs(), N = list.length, geo = new THREE.InstancedBufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]); all.push(geo);
   const c4 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage), d4 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute("c", c4); geo.setAttribute("d", d4);
   const smoke = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false,
+    transparent: true, depthWrite: false, uniforms: { n: dusk, blaze },
     vertexShader: `attribute vec4 c,d; varying vec2 u; varying vec4 vd; varying float hy0; void main(){ u=position.xy; vd=d; hy0=c.y+position.y*c.w; vec4 mv=modelViewMatrix*vec4(c.xyz,1.); float k=length(modelMatrix[0].xyz); mv.xy+=position.xy*c.w*k; mv.z+=c.w*k*.35; gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `varying vec2 u; varying vec4 vd; varying float hy0; ${NOISE}
-      void main(){ float r=length(u); if(r>1.) discard; float s=vd.y*61.; vec2 p=u*1.5+s; float n=fbm(p+vec2(0.,-vd.w*.5)), n2=fbm(p*2.1+n*1.6+9.); float d=1.-smoothstep(.38,1.,r+(n-.5)*.95+(n2-.5)*.3); if(d*vd.x<.004) discard;
-        vec2 e=vec2(.09,0.); float hx=fbm(p+e.xy+vec2(0.,-vd.w*.5))-n, hy=fbm(p+e.yx+vec2(0.,-vd.w*.5))-n; float z=sqrt(max(0.,1.-r*r)); vec3 N=normalize(vec3(u.x*.9-hx*5.,u.y*.9-hy*5.,z+.35));
-        float l=clamp(dot(N,normalize(vec3(-.45,.8,.42)))*.55+.5,0.,1.); vec3 col=mix(vec3(.2,.215,.25),vec3(.9,.905,.92),smoothstep(.12,1.,l)); col=mix(col,vec3(1.,.42,.1),vd.z*(.35+.65*(1.-r))*(.6+.6*n2));
-        gl_FragColor=vec4(col,d*vd.x*smoothstep(0.,1.2,hy0+(n-.5)));
+    fragmentShader: `uniform float n,blaze; varying vec2 u; varying vec4 vd; varying float hy0; ${NOISE}
+      void main(){ float r=length(u); if(r>1.) discard; float s=vd.y*61.; vec2 p=u*1.5+s; float nz=fbm(p+vec2(0.,-vd.w*.5)), n2=fbm(p*2.1+nz*1.6+9.); float d=1.-smoothstep(.38,1.,r+(nz-.5)*.95+(n2-.5)*.3); if(d*vd.x<.004) discard;
+        vec2 e=vec2(.09,0.); float hx=fbm(p+e.xy+vec2(0.,-vd.w*.5))-nz, hy=fbm(p+e.yx+vec2(0.,-vd.w*.5))-nz; float z=sqrt(max(0.,1.-r*r)); vec3 N=normalize(vec3(u.x*.9-hx*5.,u.y*.9-hy*5.,z+.35));
+        float l=clamp(dot(N,normalize(vec3(-.45,.8,.42)))*.55+.5,0.,1.); vec3 col=mix(vec3(.2,.215,.25),vec3(.9,.905,.92),smoothstep(.12,1.,l)); col*=mix(vec3(1.),vec3(.05,.05,.07)+vec3(.5,.24,.1)*blaze*(.4+.6*l),n); col=mix(col,vec3(1.,.42,.1),vd.z*(.35+.65*(1.-r))*(.6+.6*n2));
+        gl_FragColor=vec4(col,d*vd.x*smoothstep(0.,1.2,hy0+(nz-.5)));
         #include <colorspace_fragment>
       }`,
   }));
   smoke.frustumCulled = false; smoke.renderOrder = 3; root.add(smoke);
   const o: P = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() }, live: { p: Puff; age: number; x: number; y: number; z: number; w: number }[] = [], eye = new THREE.Vector3(), inv = new THREE.Matrix4(); let last = -1;
   const pose = (T: number, cam: THREE.Camera) => {
-    if (T === 0 && last === 0) return; last = T;
+    if (T === 0 && last === 0) return; last = T; close = clamp((cam as THREE.PerspectiveCamera).aspect / 1.1, 0.4, 1);
     boosterAt(T, o); G.booster.position.copy(o.pos); G.booster.quaternion.copy(o.quat); shipAt(T, o); G.ship.position.copy(o.pos); G.ship.quaternion.copy(o.quat); G.ship.visible = T < 7.4 || T > 11.8;
     G.carriage.position.y = carriage(T); const a = arms(T); G.arm_l.rotation.y = -a; G.arm_r.rotation.y = a;
     const steer = step(T, 7.4, 8) * (1 - step(T, 11, 11.6)); for (let i = 0; i < 3; i++) G[`fin_${i}`].quaternion.setFromAxisAngle(v.fromArray(H[`fin_${i}`]).setY(0).normalize(), steer * 0.32 * Math.sin(T * (2.6 + i * 0.7) + i * 2));
@@ -195,6 +198,7 @@ export function makeRocket(src: THREE.Object3D, root: THREE.Object3D): Rocket {
     // on the mount the flame has only the height of the table to live in
     const h = G.booster.position.y - 0.3; for (const m of jb) m.material.uniforms.len.value = Math.min(m.material.uniforms.len.value, Math.max(2.6, h * 1.02));
     fire.b[0].emissiveIntensity = 1.5 * b; fire.b[1].emissiveIntensity = 1.5 * b; fire.s[0].emissiveIntensity = 1.4 * s; fire.s[1].emissiveIntensity = 1.4 * s;
+    { const y = Math.min(b ? G.booster.position.y : 1e3, s ? G.ship.position.y - 6 : 1e3); blaze.value = Math.max(b, s * 0.8) * fl; glow.fire.value.set(root.matrix.elements[12], root.matrix.elements[14], blaze.value * Math.exp(-Math.max(0, y - 3) / 22)); }
     // smoke, far to near
     live.length = 0; inv.copy(root.matrixWorld).invert(); eye.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(inv);
     if (T > 0) for (const p of list) { const age = T - p.at; if (age <= 0 || age >= p.life) continue; const g = 1 - Math.exp(-age * 1.5), x = p.from.x + p.go.x * g, y = Math.max(0.3, p.from.y + p.go.y * g + age * 0.16), z = p.from.z + p.go.z * g; live.push({ p, age, x, y, z, w: (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 }); }
@@ -204,5 +208,6 @@ export function makeRocket(src: THREE.Object3D, root: THREE.Object3D): Rocket {
   };
   return { pose, dispose: () => { rumble(0); all.forEach((g) => g.dispose()); Object.values(mats).forEach((m) => m.dispose()); [...fire.b, ...fire.s, ...jb.map((m) => m.material), ...js.map((m) => m.material), smoke.material as THREE.Material].forEach((m) => m.dispose()); } };
 }
+const blaze = { value: 0 };
 const smoothIn = (x: number) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
 if (process.env.NEXT_PUBLIC_TEST_HOOKS && typeof window !== "undefined") Object.assign(window, { __rk: { flight, launch, skip, useFlight, wake: () => wakeUp() } });

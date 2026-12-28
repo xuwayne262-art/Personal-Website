@@ -1,20 +1,21 @@
 "use client";
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform } from "motion/react";
-import { ArrowUpRight, Copy, FileText, Mail } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Copy, FileText, Mail } from "lucide-react";
 import { useRef } from "react";
 import { site } from "@/config/site";
 import { copy, mailto } from "@/lib/contact";
 import { useReduced, useT } from "@/store/ui";
-import { GITHUB } from "@/os/icons";
+import { AppIcon, GITHUB } from "@/os/icons";
 import { osStores } from "@/store/os";
 import type { AppProps } from "@/os/registry";
+import { Experience } from "./Experience";
 import { Header } from "./ui";
 
 export const GH = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={GITHUB} /></svg>;
 export default function About({ host }: AppProps) {
   const t = useT(), p = site.person, l = site.links;
   return (
-    <div className="app about"><Header title="" /><div className="scroll ab">
+    <div className="app about"><Header title="" /><div className="scroll ab" onScroll={(e) => e.currentTarget.parentElement!.toggleAttribute("data-under", e.currentTarget.scrollTop > 24)}>
       <Lanyard />
       <div className="ab-main">
         <h1>{p.name}</h1><p className="ab-role">{t.l(p.role)}</p>
@@ -23,6 +24,9 @@ export default function About({ host }: AppProps) {
           <button onClick={() => (host === "space" ? window.open(l.ucsdplans, "_blank") : osStores[host].getState().open("safari", { tab: "live" }))}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/ucsdplans.png" alt="" />UCSDPlans</button>
         </div>
         <div className="ab-intro">{site.intro[t.lang].map((x) => <p key={x}>{x}</p>)}</div>
+        {host !== "space" && <button className="ab-idea" onClick={() => osStores[host].getState().open("ideas")}><AppIcon id="ideas" size={44} /><span><b>{t("Brainstorm with me", "一起头脑风暴")}</b><small>{t("Mix two topics, get a question, add your thought.", "选两个话题，得到一个问题，写下你的想法。")}</small></span><ChevronRight /></button>}
+        <h2>{t("Experience", "经历")}</h2><Experience />
+        <h2>{t("Education", "教育")}</h2>
         <dl className="list"><div><dt>{t("School", "学校")}</dt><dd>{t.l(p.schoolLong)}</dd></div><div><dt>{t("Major", "专业")}</dt><dd>{t.l(p.major)}</dd></div><div><dt>{t("Minor", "辅修")}</dt><dd>{t.l(p.minor)}</dd></div><div><dt>{t("Location", "所在地")}</dt><dd>{t.l(p.location)}</dd></div>
           {l.email && <div><dt>{t("Email", "邮箱")}</dt><dd><button onClick={() => copy(l.email, t("Email copied", "邮箱已复制"), "about")}>{l.email}<Copy /></button></dd></div>}{l.spotify && <div><dt>Spotify</dt><dd><a href={l.spotify} target="_blank" rel="noreferrer">{t("Listening profile", "我的主页")}<ArrowUpRight /></a></dd></div>}</dl>
         <h2>{t("Interests", "兴趣")}</h2><ul className="tags">{site.interests.map((x) => <li key={x.en}>{t.l(x)}</li>)}</ul>

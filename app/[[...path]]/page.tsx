@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import Experience from "@/Experience";
 import { site } from "@/config/site";
 
-const APPS: Record<string, string> = { safari: "UCSDPlans in Safari", about: "About", stocks: "Stocks", news: "News", notes: "Notes", files: "Files", calendar: "Calendar", mail: "Contact", settings: "Settings", github: "GitHub", linkedin: "LinkedIn", instagram: "Instagram", spotify: "Spotify", photos: "Photos" };
-const TOP: Record<string, string> = { market: "Markets", airpods: "AirPods", car: "Ferrari F40", rocket: "Starship", work: "Quick View", ipad: "iPad", iphone: "iPhone" };
+const APPS: Record<string, string> = { safari: "UCSDPlans in Safari", about: "About", ideas: "Ideas", stocks: "Stocks", news: "News", notes: "Notes", files: "Files", calendar: "Calendar", mail: "Contact", settings: "Settings", github: "GitHub", linkedin: "LinkedIn", instagram: "Instagram", spotify: "Spotify", photos: "Photos" };
+const TOP: Record<string, string> = { market: "Markets", airpods: "AirPods", car: "Ferrari F40", rocket: "Starship", pencil: "Pencil", work: "Quick View", ipad: "iPad", iphone: "iPhone" };
 const has = (a: string) => (a === "photos" ? site.photos.length > 0 : a === "linkedin" || a === "instagram" || a === "spotify" ? !!site.links[a] : true);
 type P = { params: Promise<{ path?: string[] }> };
 const name = (path: string[] = []) => {

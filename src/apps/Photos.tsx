@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { site } from "@/config/site";
 import { useT } from "@/store/ui";
+import { places } from "@/store/os";
 import type { AppProps } from "@/os/registry";
 import { Header } from "./ui";
 
@@ -11,6 +12,7 @@ import { Header } from "./ui";
 export default function Photos({ params }: AppProps) {
   const t = useT(), all = site.photos, [at, setAt] = useState<number | null>(null), p = at === null ? null : all[at];
   useEffect(() => { const i = all.findIndex((x) => x.id === params?.photo); if (i >= 0) setAt(i); }, [params, all]);
+  useEffect(() => { places.photos = p ? { photo: p.id } : undefined; }, [p]);
   const step = (d: number) => setAt((i) => (i === null ? i : Math.min(all.length - 1, Math.max(0, i + d))));
   return (
     <div className="app photos" onKeyDown={(e) => { if (at === null) return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); if (e.key === "Escape") { e.stopPropagation(); setAt(null); } }}>

@@ -1,23 +1,24 @@
 "use client";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Moon, Smartphone, Sun, Tablet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { site } from "@/config/site";
 import { startMarket } from "@/lib/market";
 import { feedback } from "@/lib/sound";
 import { apply, connect, disconnect, syncRoute } from "@/lib/route";
 import { Device } from "@/os/Device";
-import { apps } from "@/os/registry";
+import { apps, preload } from "@/os/registry";
 import { AppIcon } from "@/os/icons";
 import { Guard } from "@/os/Window";
 import { MonitorScreen } from "@/apps/market-ui";
-import { frontApp, osStores } from "@/store/os";
+import { frontApp, handOff, osStores } from "@/store/os";
 import { pods, screens, usePods, useStage, wake } from "@/scene/stage";
-import { usePrefs, useT, useUI, type Focus } from "@/store/ui";
+import { alone, usePrefs, useT, useUI, type Focus } from "@/store/ui";
 import { Panel } from "@/spatial/Panel";
 import { CarCard } from "@/spatial/CarCard";
 import { Gadgets } from "@/spatial/Gadgets";
+import { PencilCard } from "@/spatial/PencilCard";
 import { RocketCard } from "@/spatial/RocketCard";
 import { Work } from "@/spatial/Work";
 
@@ -28,7 +29,7 @@ const hasWebGL = () => { try { const c = document.createElement("canvas"), g = c
 const useFront = (f: Focus) => { const a = osStores.ipad((s) => !!frontApp(s) || !!s.overlay), b = osStores.iphone((s) => !!frontApp(s) || !!s.overlay); return f === "ipad" ? a : f === "iphone" && b; };
 
 export default function Experience() {
-  const t = useT(), { focus, touched, work, ready, webgl, spatial, gadgets, banner } = useUI(), stage = useStage((s) => s.stage), pod = usePods((s) => s.state), lang = usePrefs((s) => s.lang), [on, setOn] = useState(false);
+  const t = useT(), { focus, night, touched, work, ready, webgl, spatial, gadgets, banner } = useUI(), stage = useStage((s) => s.stage), pod = usePods((s) => s.state), lang = usePrefs((s) => s.lang), [on, setOn] = useState(false);
 
   useEffect(() => {
     usePrefs.persist.rehydrate(); useStage.getState().update(); const up = () => useStage.getState().update(); addEventListener("resize", up); addEventListener("orientationchange", up);
@@ -39,6 +40,9 @@ export default function Experience() {
     return () => { un(); removeEventListener("resize", up); removeEventListener("orientationchange", up); document.removeEventListener("visibilitychange", vis); removeEventListener("wx-open", jump); };
   }, []);
   useEffect(() => { document.documentElement.lang = lang === "zh" ? "zh-CN" : "en"; }, [lang]);
+
+  // fetch every app's code once the desk has settled, so the first tap on an icon opens the app and not a blank window
+  useEffect(() => { if (!ready) return; const id = setTimeout(preload, 1200); return () => clearTimeout(id); }, [ready]);
 
   // the AirPods: walking up to the case starts the sequence; walking away mid-way undoes it
   useEffect(() => {
@@ -59,7 +63,7 @@ export default function Experience() {
       const ui = useUI.getState(), S = ui.focus === "ipad" || ui.focus === "iphone" ? osStores[ui.focus].getState() : null;
       if (e.key === "Escape") {
         if (ui.work) return ui.set({ work: false }); if (S?.overlay) return S.setOverlay(null); if (S && Object.values(S.wins).some((w) => w!.shown)) { const f = Object.values(S.wins).filter((w) => w!.shown).sort((a, b) => b!.z - a!.z)[0]!; return S.hide(f.id); }
-        const last = ui.gadgets.at(-1); if (last && !S && ui.focus !== "car" && usePods.getState().state !== "playing") return ui.dropGadget(last);
+        const last = ui.gadgets.at(-1); if (last && !S && !alone(ui.focus) && usePods.getState().state !== "playing") return ui.dropGadget(last);
         if (ui.focus !== "desk") return ui.setFocus("desk"); const top = [...ui.spatial].sort((a, b) => b.z - a.z)[0]; if (top) ui.closeSpatial(top.id);
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); const f = S ? ui.focus as "ipad" : useStage.getState().stage?.phone ? "iphone" : "ipad"; if (!S) ui.setFocus(f); osStores[f].getState().setOverlay("spotlight"); }
@@ -68,18 +72,18 @@ export default function Experience() {
 
   const go = (f: Focus) => useUI.getState().setFocus(f), leave = () => { useUI.setState({ gadgets: useUI.getState().gadgets.filter((g) => g !== "audio") }); disconnect(); }, clear = () => { useUI.setState({ gadgets: [] }); go("desk"); };
   const phone = !!stage?.phone, vw = stage?.vw ?? 0, vh = stage?.vh ?? 0, inDevice = focus === "ipad" || focus === "iphone", inApp = useFront(focus), settledFull = inDevice && !!stage?.full && (focus === "ipad" || phone);
-  const objects: [Focus, string][] = [...(phone ? [] : [["ipad", t("Open the iPad", "打开 iPad")] as [Focus, string]]), ["iphone", t("Open the iPhone", "打开 iPhone")], ["airpods", t("Open the AirPods", "打开 AirPods")], ["market", t("Open the market display", "打开行情显示器")], ["car", t("Look at the Ferrari F40", "看看法拉利 F40")], ["rocket", t("Launch the Starship", "发射星舰")]];
+  const objects: [Focus, string][] = [...(phone ? [] : [["ipad", t("Open the iPad", "打开 iPad")] as [Focus, string]]), ["iphone", t("Open the iPhone", "打开 iPhone")], ["airpods", t("Open the AirPods", "打开 AirPods")], ["market", t("Open the market display", "打开行情显示器")], ["car", t("Look at the Ferrari F40", "看看法拉利 F40")], ["rocket", t("Launch the Starship", "发射星舰")], ...(phone ? [] : [["pencil", t("Draw on the desk", "在桌面上画画")] as [Focus, string]])];
   const short = vh < 500, panels = gadgets.some((g) => g !== "audio" || pod === "connected");
 
   return (
-    <div className="stage" data-focus={focus} data-ready={ready} data-layout={stage?.layout} data-phone={phone || undefined} data-fallback={webgl === false || undefined}>
+    <div className="stage" data-focus={focus} data-ready={ready} data-layout={stage?.layout} data-night={(night && webgl !== false) || undefined} data-phone={phone || undefined} data-fallback={webgl === false || undefined}>
       <h1 className="sr">{site.person.name}. {t("An interactive desk. Use Quick View for a plain summary.", "交互式书桌。使用“快速浏览”可查看简明介绍。")}</h1>
       <nav className="sr-nav" aria-label={t("Objects on the desk", "桌上的物品")} hidden={focus !== "desk" || work}>{objects.map(([f, l]) => <button key={f} onClick={() => go(f)}>{l}</button>)}</nav>
       {/* everything on the physical displays sits under the canvas and shows through its glass */}
       {on && stage && <div className="under" inert={work || undefined}>
         {inDevice && <button className="outside" aria-label={t("Back to the desk", "返回桌面")} tabIndex={-1} onClick={() => go("desk")} />}
-        {!phone && <div className="slot3" data-on={focus === "ipad"} data-show={webgl !== false || focus === "ipad"}><Device kind="ipad" w={focus === "ipad" ? stage.dom.ipad.fw : stage.dom.ipad.w} h={focus === "ipad" ? stage.dom.ipad.fh : stage.dom.ipad.h} /></div>}
-        <div className="slot3" data-on={focus === "iphone"} data-show={webgl !== false || focus === "iphone"}><Device kind="iphone" w={focus === "iphone" ? stage.dom.iphone.fw : stage.dom.iphone.w} h={focus === "iphone" ? stage.dom.iphone.fh : stage.dom.iphone.h} /></div>
+        {!phone && <div className="slot3" data-on={focus === "ipad"} data-show={webgl !== false || focus === "ipad"}><Device kind="ipad" w={focus === "ipad" || stage.dom.ipad.keep ? stage.dom.ipad.fw : stage.dom.ipad.w} h={focus === "ipad" || stage.dom.ipad.keep ? stage.dom.ipad.fh : stage.dom.ipad.h} /></div>}
+        <div className="slot3" data-on={focus === "iphone"} data-show={webgl !== false || focus === "iphone"}><Device kind="iphone" w={focus === "iphone" || stage.dom.iphone.keep ? stage.dom.iphone.fw : stage.dom.iphone.w} h={focus === "iphone" || stage.dom.iphone.keep ? stage.dom.iphone.fh : stage.dom.iphone.h} /></div>
         {webgl !== false && <div className="slot3" inert><div className="mon-wrap" ref={(n) => { screens.monitor = n; }}><MonitorScreen /></div></div>}
       </div>}
       {webgl && <Scene />}
@@ -87,16 +91,19 @@ export default function Experience() {
       <div id="hover-label" className="hover-label glass-lite" aria-hidden="true" />
 
       <AnimatePresence>
-        {ready && !touched && focus === "desk" && !work && <motion.p key="hint" className="hint" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 0.7, duration: 0.6 }}>{t("Tap a device to explore.", "点按设备开始探索。")}</motion.p>}
+        {ready && !touched && focus === "desk" && !work && <motion.p key="hint" className="hint" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 0.7, duration: 0.6 }}>{t("Tap anything on the desk.", "点按桌上的任意物品。")}</motion.p>}
         {focus === "desk" && !work && !panels && <motion.button key="quick" className="quick glass-lite" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => useUI.getState().set({ work: true, touched: true })}>{t("Just the work", "只看作品")}</motion.button>}
-        {(focus !== "desk" || panels) && !work && !(settledFull && inApp) && !(short && panels && !inDevice && focus !== "car" && focus !== "rocket") && <motion.button key="back" className="to-desk glass-lite" data-panels={(panels && !inDevice && focus !== "car" && focus !== "rocket") || undefined} data-full={settledFull} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.5 } }} exit={{ opacity: 0 }} onClick={() => (inDevice || focus === "car" || focus === "rocket" ? go("desk") : clear())} aria-label={t("Back to the desk", "返回桌面")}><ChevronDown /><span>{t("Desk", "桌面")}</span></motion.button>}
+        {(focus !== "desk" || panels) && !work && !(settledFull && inApp) && !(short && panels && !inDevice && !alone(focus)) && <motion.button key="back" className="to-desk glass-lite" data-panels={(panels && !inDevice && !alone(focus)) || undefined} data-full={settledFull} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.5 } }} exit={{ opacity: 0 }} onClick={() => (inDevice || alone(focus) ? go("desk") : clear())} aria-label={t("Back to the desk", "返回桌面")}><ChevronDown /><span>{t("Desk", "桌面")}</span></motion.button>}
+        {inDevice && !phone && !work && !(settledFull && inApp) && <motion.button key="other" className="to-desk to-other glass-lite" data-full={settledFull} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.6 } }} exit={{ opacity: 0 }} onClick={() => handOff(focus)} aria-label={focus === "ipad" ? t("Switch to the iPhone", "切换到 iPhone") : t("Switch to the iPad", "切换到 iPad")}>{focus === "ipad" ? <Smartphone /> : <Tablet />}<span>{focus === "ipad" ? "iPhone" : "iPad"}</span></motion.button>}
         {focus === "airpods" && pod === "playing" && <motion.button key="skip" className="skip glass-lite" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.6 } }} exit={{ opacity: 0 }} onClick={() => { pods.speed = 12; wake.fn(); }}>{t("Skip", "跳过")}</motion.button>}
         {focus === "rocket" && <RocketCard key="rocket" />}
         {focus === "car" && <CarCard key="car" />}
+        {focus === "pencil" && <PencilCard key="pencil" />}
+        {webgl && ready && !work && (focus === "desk" ? !panels : alone(focus)) && <motion.button key="lights" className="lights glass-lite" data-solo={focus !== "desk" || undefined} aria-pressed={night} aria-label={night ? t("Turn the lights up", "开灯") : t("Turn the lights down", "关灯")} title={night ? t("Turn the lights up", "开灯") : t("Turn the lights down", "关灯")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { feedback(); useUI.getState().set({ night: !night }); }}>{night ? <Sun /> : <Moon />}</motion.button>}
       </AnimatePresence>
 
       {on && stage && <Gadgets stage={stage} onDisconnect={leave} />}
-      {stage && spatial.filter((s) => !s.min && !inDevice && focus !== "car" && focus !== "rocket" && pod !== "playing").map((s) => { const V = apps[s.id].view, rank = spatial.filter((o) => o.z > s.z).length; return <Panel key={s.id} id={s.id} className="flush" label={t.l(apps[s.id].name)} x={s.x} y={s.y} w={s.w} h={s.h} z={s.z} depth={rank} onFocus={() => rank && useUI.getState().raise(s.id)} onMove={(x, y) => useUI.getState().patchSpatial(s.id, { x, y })} onClose={() => useUI.getState().closeSpatial(s.id)} onMin={() => useUI.getState().patchSpatial(s.id, { min: true })} onReturn={() => { useUI.getState().closeSpatial(s.id); osStores.ipad.getState().open(s.id); go("ipad"); }} returnLabel={t("Return to iPad", "放回 iPad")}><Guard name={t.l(apps[s.id].name)}><V host="space" /></Guard></Panel>; })}
+      {stage && spatial.filter((s) => !s.min && !inDevice && !alone(focus) && pod !== "playing").map((s) => { const V = apps[s.id].view, rank = spatial.filter((o) => o.z > s.z).length; return <Panel key={s.id} id={s.id} className="flush" label={t.l(apps[s.id].name)} x={s.x} y={s.y} w={s.w} h={s.h} z={s.z} depth={rank} onFocus={() => rank && useUI.getState().raise(s.id)} onMove={(x, y) => useUI.getState().patchSpatial(s.id, { x, y })} onClose={() => useUI.getState().closeSpatial(s.id)} onMin={() => useUI.getState().patchSpatial(s.id, { min: true })} onReturn={() => { useUI.getState().closeSpatial(s.id); osStores.ipad.getState().open(s.id); go("ipad"); }} returnLabel={t("Return to iPad", "放回 iPad")}><Guard name={t.l(apps[s.id].name)}><V host="space" /></Guard></Panel>; })}
       {focus === "desk" && !panels && spatial.some((s) => s.min) && <div className="shelf glass-lite">{spatial.filter((s) => s.min).map((s) => <button key={s.id} aria-label={`${t("Restore", "恢复")} ${t.l(apps[s.id].name)}`} onClick={() => useUI.getState().raise(s.id)}><AppIcon id={s.id} size={40} /></button>)}</div>}
       {banner && !inDevice && <div className="toast glass-lite" role="status"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}</div>}
       <AnimatePresence>{work && <motion.div className="work-wrap" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ type: "spring", stiffness: 260, damping: 32 }}><Work onClose={() => useUI.getState().set({ work: false })} /></motion.div>}</AnimatePresence>

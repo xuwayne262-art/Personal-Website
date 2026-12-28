@@ -4,6 +4,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Copy, ExternalLink, Lock, Plus, Ro
 import { useCallback, useEffect, useRef, useState } from "react";
 import { site } from "@/config/site";
 import { usePrefs, useT, useUI } from "@/store/ui";
+import { places } from "@/store/os";
 import type { AppProps } from "@/os/registry";
 import { PlansDemo } from "./PlansDemo";
 import { CaseStudy } from "./CaseStudy";
@@ -29,6 +30,7 @@ export default function Safari({ params, host: device }: AppProps) {
     else if (params?.tab) { const e = tabs.find((x) => x.page.kind === params.tab); if (e) setCur(e.id); else add({ kind: params.tab as "live" }); }
   }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { places.safari = page.kind === "article" ? { url: page.url, title: page.title, source: page.source } : page.kind === "start" ? undefined : { tab: page.kind }; }, [page]);
   // progress: real for the live frame, brief for pages that are already here
   useEffect(() => { setLoad(0.12); if (page.kind === "live") { const a = setTimeout(() => setLoad((v) => Math.max(v, 0.55)), 250), b = setTimeout(() => setLoad((v) => Math.max(v, 0.8)), 1600); return () => { clearTimeout(a); clearTimeout(b); }; } const a = setTimeout(() => setLoad(1), 180); return () => clearTimeout(a); }, [T.id, page, T.key]);
 

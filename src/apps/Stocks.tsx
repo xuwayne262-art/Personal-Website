@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { watchlist } from "@/config/site";
 import { RANGES, money, short, signed, useMarket } from "@/lib/market";
 import { usePrefs, useT } from "@/store/ui";
+import { places } from "@/store/os";
 import type { AppProps } from "@/os/registry";
 import { Line, NoFeed, TradingView, company, tvHas, useStatusText } from "./market-ui";
 import { Header, useSize } from "./ui";
@@ -11,6 +12,7 @@ import { Header, useSize } from "./ui";
 export default function Stocks({ params, host }: AppProps) {
   const { symbol, select, quotes, status } = useMarket(), t = useT(), [ref, w] = useSize(), narrow = w < 640, [open, setOpen] = useState(!narrow || !!params?.symbol || host === "space");
   useEffect(() => { if (params?.symbol) { select(params.symbol); setOpen(true); } }, [params, select]);
+  useEffect(() => { places.stocks = open ? { symbol } : undefined; }, [open, symbol]);
   return (
     <div className="app stocks split" ref={ref} data-narrow={narrow} data-open={open}>
       <aside className="side" inert={(narrow && open) || undefined}>

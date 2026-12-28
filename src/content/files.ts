@@ -3,10 +3,10 @@ import { site, type L } from "@/config/site";
  * What the Files app shows. Everything listed here is public. `src` is a file in
  * /public; `note` opens a Markdown note; `app` opens an app. A folder with no items is hidden.
  */
-export interface FileItem { id: string; name: L; kind: "image" | "pdf" | "note" | "app" | "text"; src?: string; note?: string; app?: { id: "safari" | "about"; params?: Record<string, string> }; text?: L; size?: string }
+export interface FileItem { id: string; name: L; kind: "image" | "pdf" | "note" | "app" | "text"; src?: string; preview?: string; note?: string; app?: { id: "safari" | "about"; params?: Record<string, string> }; text?: L; size?: string }
 export interface Folder { id: string; name: L; items: FileItem[] }
 const all: Folder[] = [
-  { id: "resume", name: { en: "Resume", zh: "简历" }, items: site.links.resume ? [{ id: "resume-pdf", name: { en: "Wayne Xu, Resume.pdf", zh: "Wayne Xu 简历.pdf" }, kind: "pdf", src: site.links.resume }] : [] },
+  { id: "resume", name: { en: "Resume", zh: "简历" }, items: site.links.resume ? [{ id: "resume-pdf", name: { en: "Wayne Xu, Resume.pdf", zh: "Wayne Xu 简历.pdf" }, kind: "pdf", src: site.links.resume, preview: "/files/wayne-xu-resume.webp" }] : [] },
   { id: "projects", name: { en: "Projects", zh: "项目" }, items: [{ id: "case", name: { en: "UCSDPlans case study", zh: "UCSDPlans 案例介绍" }, kind: "app", app: { id: "safari", params: { tab: "case" } } }, { id: "demo", name: { en: "UCSDPlans demo", zh: "UCSDPlans 演示" }, kind: "app", app: { id: "safari", params: { tab: "demo" } } }] },
   { id: "research", name: { en: "Research", zh: "研究" }, items: [{ id: "dram", name: { en: "The DRAM market.md", zh: "DRAM 市场.md" }, kind: "note", note: "understanding-dram" }, { id: "hbm", name: { en: "High-bandwidth memory.md", zh: "高带宽内存.md" }, kind: "note", note: "why-hbm" }, { id: "four", name: { en: "Four questions.md", zh: "四个问题.md" }, kind: "note", note: "reading-a-market" }] },
   { id: "ucsdplans", name: { en: "UCSDPlans", zh: "UCSDPlans" }, items: [{ id: "s1", name: { en: "Home page.webp", zh: "首页.webp" }, kind: "image", src: "/files/ucsdplans-home.webp" }, { id: "s2", name: { en: "Course page.webp", zh: "课程页.webp" }, kind: "image", src: "/files/ucsdplans-course.webp" }, { id: "s3", name: { en: "Departments.webp", zh: "院系列表.webp" }, kind: "image", src: "/files/ucsdplans-courses.webp" }] },

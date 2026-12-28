@@ -9,7 +9,7 @@ export interface Stage {
   /** Touch screens and small windows get the device's screen edge to edge; desktops see it framed by the device. */
   full: boolean;
   /** Logical size of each device's interface: on the desk, and once focused. */
-  dom: Record<DeviceName, { w: number; h: number; fw: number; fh: number }>;
+  dom: Record<DeviceName, { w: number; h: number; fw: number; fh: number; keep: boolean }>;
 }
 
 export function measure(vw: number, vh: number, coarse: boolean): Stage {
@@ -27,7 +27,9 @@ export function measure(vw: number, vh: number, coarse: boolean): Stage {
   if (phone) { const w = Math.max(vw, vh * pasp); iphone = { w, h: w / pasp, fw: vw, fh: vh }; }
   else iphone = { w: 402, h: 402 / pasp, fw: 402, fh: 402 / pasp };
   const m = { w: 640, h: 640 * (SCREENS.monitor.h / SCREENS.monitor.w) };
-  return { vw, vh, layout, phone, full, dom: { ipad, iphone, monitor: { ...m, fw: m.w, fh: m.h } } };
+  // close enough in shape: keep one layout from desk to hand and let perspective take up the slack, so nothing reflows on the way
+  const same = (d: { w: number; h: number; fw: number; fh: number }) => ({ ...d, keep: Math.abs(Math.log((d.w / d.h) / (d.fw / d.fh))) < 0.24 });
+  return { vw, vh, layout, phone, full, dom: { ipad: same(ipad), iphone: same(iphone), monitor: same({ ...m, fw: m.w, fh: m.h }) } };
 }
 
 /** The on-screen rectangle a focused device's display should land on. */
@@ -70,6 +72,11 @@ export function devicePose(s: Stage, d: "ipad" | "iphone"): Pose {
 
 const rel = (s: Stage, o: "monitor" | "airpods" | "car", lift: number) => { const c = layoutOf(s.layout)[o]!; return { at: V(c.pos[0], lift * c.scale, c.pos[2]), yaw: c.yaw * rad, k: c.scale }; };
 
+/** Leaning over the clear part of the desk, to draw on it. */
+export function writePose(s: Stage, at: Vector3): Pose {
+  const tall = s.layout === "tall", t = Math.tan((VIEWS[s.layout].fov * rad) / 2), d = Math.max((tall ? 15 : 19) / (t * (s.vw / s.vh)), (tall ? 12 : 10.5) / t), p = 60 * rad;
+  return look(V(at.x, d * Math.sin(p), at.z + d * Math.cos(p)), at, V(0, 1, 0));
+}
 export function marketPose(s: Stage): Pose {
   const near = monitorPose(s); if (s.phone || s.vw < 1000) return near;
   // room for more than one panel: lean toward the display without losing the rest of the desk
