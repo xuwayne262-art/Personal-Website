@@ -5,7 +5,6 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { site } from "@/config/site";
 import { startMarket } from "@/lib/market";
-import { useAudio } from "@/lib/audio";
 import { feedback } from "@/lib/sound";
 import { apply, connect, disconnect, syncRoute } from "@/lib/route";
 import { Device } from "@/os/Device";
@@ -67,7 +66,7 @@ export default function Experience() {
     }; addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, []);
 
-  const go = (f: Focus) => useUI.getState().setFocus(f), leave = () => { useAudio.getState().pause(); useUI.setState({ gadgets: useUI.getState().gadgets.filter((g) => g !== "audio") }); disconnect(); }, clear = () => { useUI.setState({ gadgets: [] }); go("desk"); };
+  const go = (f: Focus) => useUI.getState().setFocus(f), leave = () => { useUI.setState({ gadgets: useUI.getState().gadgets.filter((g) => g !== "audio") }); disconnect(); }, clear = () => { useUI.setState({ gadgets: [] }); go("desk"); };
   const phone = !!stage?.phone, vw = stage?.vw ?? 0, vh = stage?.vh ?? 0, inDevice = focus === "ipad" || focus === "iphone", inApp = useFront(focus), settledFull = inDevice && !!stage?.full && (focus === "ipad" || phone);
   const objects: [Focus, string][] = [...(phone ? [] : [["ipad", t("Open the iPad", "打开 iPad")] as [Focus, string]]), ["iphone", t("Open the iPhone", "打开 iPhone")], ["airpods", t("Open the AirPods", "打开 AirPods")], ["market", t("Open the market display", "打开行情显示器")], ["car", t("Look at the Ferrari F40", "看看法拉利 F40")], ["rocket", t("Launch the Starship", "发射星舰")]];
   const short = vh < 500, panels = gadgets.some((g) => g !== "audio" || pod === "connected");
