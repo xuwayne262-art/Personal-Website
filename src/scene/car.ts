@@ -6,7 +6,6 @@ import { DESK, VIEWS, deskPose } from "./rig";
 import type { Pose, Stage } from "./rig";
 import { wake } from "./stage";
 import { reducedNow } from "@/store/ui";
-import { asset } from "@/lib/asset";
 
 /** The brick-built car: it opens, its lamps come up, and it drives where you pull it. */
 export type CarPart = "doors" | "nose" | "cover" | "lamps";
@@ -54,26 +53,22 @@ function push(A: Foot, B: Foot): [number, number] | null {
 export class Car {
   /** where it stands now, in desk centimetres */
   x = 0; z = 0; yaw = 0; k = 1;
+  /** how high a hop has taken it; its shade is drawn by the desk, from all of these */
+  lift = 0;
   /** how bright its lamps are, 0 to 1 */
   light = 0;
   readonly parts: THREE.Mesh[] = [];
   private node: Record<string, THREE.Object3D> = {}; private turn: Record<string, { a: number; v: number }> = {}; 
-  private lamp = new THREE.MeshBasicMaterial({ color: 0x2a2a28, toneMapped: false }); private glow: THREE.Mesh[] = []; private faces: THREE.Object3D[] = []; private shadow: THREE.Mesh;
+  private lamp = new THREE.MeshBasicMaterial({ color: 0x2a2a28, toneMapped: false }); private glow: THREE.Mesh[] = []; private faces: THREE.Object3D[] = [];
   private feet: Foot[] = []; private edge: [number, number, number][] = []; private roll = 0; private steer = 0; private stage: Stage | null = null;
   private solids: { inv: THREE.Matrix4; b: number[] }[] = [];
   private pull: { hx: number; hz: number; tx: number; tz: number; vx: number; vz: number; side: 1 | -1 | 0; held: boolean; ox: number; oz: number; gx: number; gz: number } | null = null;
-  private lift = 0; private hop: { t: number; x: number; z: number; X: number; Z: number; up: number; yaw: number; turn: number } | null = null;
+  private hop: { t: number; x: number; z: number; X: number; Z: number; up: number; yaw: number; turn: number } | null = null;
 
   constructor(readonly root: THREE.Object3D) {
-    const map = new THREE.TextureLoader().load(asset("/img/car-shadow.webp"), () => wake.fn()); map.anisotropy = 4;
-    // a pool of shade that travels with the car; multiplied, so it darkens whatever desk is under it
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-      uniforms: { map: { value: map }, shade: { value: new THREE.Color("#8d9099") } }, vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "uniform sampler2D map; uniform vec3 shade; varying vec2 vUv; void main(){ float l=pow(texture2D(map,vUv).r,3.9); gl_FragColor=vec4(pow(mix(shade*.42,vec3(1.),l),vec3(1./2.2)),1.); }" });
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(56, 44).rotateX(-Math.PI / 2), m); this.shadow.position.y = 0.05; this.shadow.renderOrder = -0.5; root.add(this.shadow);
     if (process.env.NEXT_PUBLIC_TEST_HOOKS) Object.assign((window as unknown as { __wx: object }).__wx ?? {}, { car: this, useCar });
   }
-  dispose() { this.lamp.dispose(); (this.shadow.material as THREE.ShaderMaterial).uniforms.map.value.dispose(); (this.shadow.material as THREE.Material).dispose(); this.shadow.geometry.dispose(); }
+  dispose() { this.lamp.dispose(); }
 
   /** Sorts the file's pieces ("door_l__brick") onto their hinges. */
   attach(scene: THREE.Object3D, mats: Record<string, THREE.Material>) {
@@ -176,7 +171,7 @@ export class Car {
     for (let i = 0; i < 4; i++) { const w = this.node[`wheel_${i}`]; if (w) { w.rotation.order = "YZX"; w.rotation.y = w.position.x > 0 ? this.steer : 0; w.rotation.z = this.roll; } }
     this.write(); return busy;
   }
-  private write() { this.root.matrix.makeRotationY(this.yaw).scale(new THREE.Vector3(this.k, this.k, this.k)).setPosition(this.x, this.lift, this.z); this.shadow.position.y = 0.05 - this.lift / this.k; this.root.matrixWorldNeedsUpdate = true; }
+  private write() { this.root.matrix.makeRotationY(this.yaw).scale(new THREE.Vector3(this.k, this.k, this.k)).setPosition(this.x, this.lift, this.z); this.root.matrixWorldNeedsUpdate = true; }
 
   // ---------------------------------------------------------------- looking at it
   /** The eye for an orbit angle, height and closeness. */

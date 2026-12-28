@@ -75,6 +75,7 @@ Do not import it into the UCSDPlans project or point the ucsdplans.com domain at
 - **Live screens.** The interfaces are ordinary HTML *behind* the canvas, matched to the 3D screens with a perspective matrix on every frame. The canvas draws only the glass reflection over them. That is why text stays sharp, links work and screen readers can read them.
 - `src/os` The iPad and iPhone systems. Each window is one set of springs, so any movement can be interrupted by another.
 - `src/spatial` The floating glass panels. A slab of refracting glass is drawn in the scene behind the HTML. "Real Glass" in Settings switches to a CSS version.
+- **Shadows.** Everything that stays put has its shade baked, once by day and once under the lamp (`public/img/shadow-*.webp`, `night-*.webp`). The car, the rocket's stages and the pencil move, so the desk's shader works theirs out live, from the same lamps: `src/scene/lights.json` is read by the page and by the bake. Change a lamp or a place in `layouts.json` and bake again.
 - The canvas draws only when something moves.
 - `?webgl=0` shows the version for browsers without 3D. `prefers-reduced-motion` is respected everywhere.
 
@@ -87,7 +88,7 @@ Only needed if you change the objects. Models are procedural (`tools/models/buil
 ```bash
 python tools/models/build.py models
 npx gltf-transform optimize tools/models/desk-raw.glb public/models/desk.glb --compress meshopt --simplify false --join false --flatten false --instance false --palette false
-python tools/models/build.py shadows wide && python tools/models/shadows.py wide   # also: tall, phone, land
+python tools/models/rocket.py && python tools/models/build.py shadows wide   # the desk's light by day and under the lamp; also: tall, phone, land
 npm run posters      # loading stills and link preview, from the running site (needs Chrome)
 python tools/audio/compose.py
 ```

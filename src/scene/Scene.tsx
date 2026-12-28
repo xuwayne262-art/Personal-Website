@@ -7,7 +7,8 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { reducedNow, usePrefs, useUI, type Focus } from "@/store/ui";
 import { DESK, VIEWS, casePose, deskPose, devicePose, listenPose, marketPose, screenFrame, writePose, type Pose, type Stage } from "./rig";
 import { BUD_X, HINGE_Z, SEAM, SCREENS, layoutOf, place, type LayoutName } from "./placement";
-import { NIGHT, PAPER, deskMaterial, dusk, glow, lamplight, materials, screenMaterial, studio } from "./materials";
+import { NIGHT, PAPER, REACH, deskMaterial, dusk, glow, grounded, lamplight, materials, screenMaterial, studio } from "./materials";
+import lights from "./lights.json";
 import { Car, useCar } from "./car";
 import { Pencil, pad, setPencil } from "./pencil";
 import { glassRects, pods, screens, usePods, useStage, wake } from "./stage";
@@ -47,7 +48,7 @@ function World({ low }: { low: boolean }) {
   const stage = useStage((s) => s.stage)!;
   const kit = useMemo(() => {
     const root = new THREE.Group(), gain = { ipad: { value: 0.3 }, iphone: { value: 0.3 }, monitor: { value: 0.28 } };
-    const mats = materials(); const plain = mats.white.clone(); plain.vertexColors = false;
+    const mats = materials(); const plain = grounded(new THREE.MeshPhysicalMaterial().copy(mats.white)); plain.vertexColors = false;
     const g = Object.fromEntries(["ipad", "ipad_stand", "iphone", "iphone_stand", "monitor", "monitor_stand", "pencil", "airpods", "car", "rocket"].map((n) => { const o = new THREE.Group(); o.name = n; o.matrixAutoUpdate = false; root.add(o); return [n, o]; }));
     const lid = new THREE.Group(), lidIn = new THREE.Group(); lid.position.set(0, SEAM, HINGE_Z); lidIn.position.set(0, -SEAM, -HINGE_Z); lid.add(lidIn);
     const buds = { l: new THREE.Group(), r: new THREE.Group() };
@@ -57,7 +58,7 @@ function World({ low }: { low: boolean }) {
     const hit = (n: Hit, parent: THREE.Object3D, w: number, h: number, d: number, y = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); m.name = n; m.position.y = y; parent.add(m); hits.push(m); };
     hit("ipad", g.ipad, 29, 22.4, 1); hit("iphone", g.iphone, 7.6, 15.4, 1.2); hit("monitor", g.monitor, 18.2, 12, 1.6); hit("monitor", g.monitor_stand, 9.5, 6, 7, 2.5); hit("airpods", g.airpods, 7, 5.6, 3.4); hit("car", g.car, 27.4, 8.2, 14.4, 4); hit("rocket", g.rocket, 12.6, 31, 8, 14.6); hit("pencil", g.pencil, 17, 1.4, 2.2);
     const pencil = new Pencil(g.pencil, root); setPencil(pencil);
-    return { car: new Car(g.car), pencil, root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, rocket: null as Rocket | null, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture>> };
+    return { car: new Car(g.car), pencil, root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, rocket: null as Rocket | null, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture[]>>, stages: [] as THREE.Object3D[] };
   }, []);
   const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, az: 0.35, el: 0.27, taz: 0.35, tel: 0.27, zoom: 1, tzoom: 1, arc: 0, was: "" as string, night: 0, room: null as null | { day: THREE.Texture; dark: THREE.WebGLRenderTarget | null }, auto: false, hover: null as Hit | null, layout: "" as string, loaded: false });
 
@@ -91,12 +92,12 @@ function World({ low }: { low: boolean }) {
           kit.car.attach(car.scene, kit.mats);
           invalidate();
         }, undefined, () => {});
-        loader.load(asset("/models/rocket.glb"), (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); invalidate(); }, undefined, () => {});
+        loader.load(asset("/models/rocket.glb"), (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); kit.stages = ["booster", "ship"].flatMap((n) => kit.g.rocket.getObjectByName(n) ?? []); const seen = new Set<THREE.Material>(); kit.g.rocket.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial; if (m?.isMeshPhysicalMaterial && !seen.has(m)) { seen.add(m); grounded(m, REACH.rocket, 0.8, o.parent!.name === "pad" && !Object.hasOwn(m, "customProgramCacheKey")); } }); invalidate(); }, undefined, () => {});
         // compile the glass shader while nothing is moving, so the first panel opens without a hitch
         setTimeout(() => { if (!live || low) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMaterial()); m.position.set(0, -50, 0); gl.compileAsync(m, cam, scene).finally(() => { m.geometry.dispose(); }); }, 900);
       }));
     }, undefined, () => useUI.getState().set({ webgl: false }));
-    return () => { live = false; kit.rocket?.dispose(); kit.car.dispose(); kit.pencil.dispose(); kit.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); Object.values(kit.mats).forEach((m) => m.dispose()); Object.values(kit.tex).forEach((t) => t!.dispose()); };
+    return () => { live = false; kit.rocket?.dispose(); kit.car.dispose(); kit.pencil.dispose(); kit.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); Object.values(kit.mats).forEach((m) => m.dispose()); Object.values(kit.tex).flat().forEach((t) => t!.dispose()); };
   }, [kit, invalidate]);
 
   // arrange for this viewport
@@ -106,13 +107,17 @@ function World({ low }: { low: boolean }) {
     kit.car.reset(stage); kit.pencil.reset(stage);
     // where the lamp stands, which screens glow, and where the pencil lies
     const L = layoutOf(stage.layout), dirs = (["ipad", "iphone", "monitor"] as const).map((n) => { const c = L[n]; if (!c) return [0, 0, 1, 0]; const a = (c.yaw * Math.PI) / 180, flat = n === "iphone" && !c.stand, out = flat ? 0 : (n === "ipad" ? 9 : 6) * c.scale; return [c.pos[0] + Math.sin(a) * out, c.pos[2] + Math.cos(a) * out, (n === "ipad" ? 17 : n === "monitor" ? 12 : 8) * c.scale, n === "ipad" ? 0.2 : 0.13]; });
-    glow.screens.value.forEach((v, i) => v.fromArray(dirs[i])); glow.heart.value.set(VIEWS[stage.layout].target[0], VIEWS[stage.layout].target[2] + 2, VIEWS[stage.layout].hw * (stage.layout === "wide" ? 1.12 : 1.5));
+    glow.screens.value.forEach((v, i) => v.fromArray(dirs[i])); glow.heart.value.fromArray(lights.pool[stage.layout]);
     if (L.pencil) { const a = (L.pencil.yaw * Math.PI) / 180; glow.rest.value.set(L.pencil.pos[0], L.pencil.pos[2], Math.cos(a), -Math.sin(a)); }
     const [w, d, z] = DESK[stage.layout]; kit.desk.scale.set(w, 1, d); kit.desk.position.set(0, 0, z);
-    const use = (t: THREE.Texture) => { (kit.desk.material as THREE.Material).dispose(); const m = deskMaterial(t); m.uniforms.size.value.set(w, d); kit.desk.material = m; kit.desk.visible = true; invalidate(); };
-    const have = kit.tex[stage.layout]; if (have) use(have);
-    else { kit.desk.visible = false; new THREE.TextureLoader().load(asset(`/img/shadow-${stage.layout}.webp`), (t) => { t.generateMipmaps = true; t.anisotropy = 4; kit.tex[stage.layout] = t; use(t); }); }
-    cam.fov = VIEWS[stage.layout].fov; cam.updateProjectionMatrix(); st.current.layout = stage.layout; invalidate();
+    // the lights the maps were baked under, for the shade of everything that moves
+    { const q = lights.scale[stage.layout], at = (l: { pos: number[]; power: number }) => (l.power * l.pos[1]) / (Math.PI * Math.hypot(...l.pos) ** 3), sun = at(lights.key), [x, y, z] = lights.key.pos, [a, b] = lights.key.size; glow.sun.value.set(x * q, y * q, z * q, Math.sqrt((a * b) / Math.PI) * q); glow.share.value = sun / (sun + at(lights.fill) + Math.PI * lights.sky); glow.bulb.value.fromArray(lights.lamp[stage.layout]); }
+    REACH.car.value = 0.9 * (L.car?.scale ?? 1); if (L.rocket) { const k = L.rocket.scale, foot = (y: number) => end.set(-4.1, y, 0).applyMatrix4(M.rocket); REACH.rocket.value = 0.9 * k; glow.mast.value[0].set(...foot(0).toArray(), 1.25 * k); glow.mast.value[1].set(...foot(28.5).toArray(), 0); }
+    // both maps come together, so turning the lights down never waits for one
+    let on = true; const use = ([day, night]: THREE.Texture[]) => { (kit.desk.material as THREE.Material).dispose(); const m = deskMaterial(day, night); m.uniforms.size.value.set(w, d); kit.desk.material = m; kit.desk.visible = true; invalidate(); };
+    const have = kit.tex[stage.layout], load = (n: string) => new THREE.TextureLoader().loadAsync(asset(`/img/${n}-${stage.layout}.webp`)).then((t) => { t.format = THREE.RedFormat; t.anisotropy = 4; return t; }); if (have) use(have);
+    else { kit.desk.visible = false; Promise.all([load("shadow"), load("night").catch(() => null)]).then(([a, b]) => { kit.tex[stage.layout] = b ? [a, b] : [a, a]; if (on) use(kit.tex[stage.layout]!); }, () => {}); }
+    cam.fov = VIEWS[stage.layout].fov; cam.updateProjectionMatrix(); st.current.layout = stage.layout; invalidate(); return () => { on = false; };
   }, [stage, kit, cam, invalidate]);
 
   // pointer: parallax, hover label, selection
@@ -181,7 +186,7 @@ function World({ low }: { low: boolean }) {
       flight.T += dt * flight.speed; busy = true; if (flight.T >= flight.seconds) { flight.T = 0; flight.on = false; flight.speed = 1; }
       const n = flight.on ? ROCKET_STAGES.findLastIndex((x) => flight.T >= x[0]) : -1; if (useFlight.getState().stage !== n) useFlight.setState({ stage: n, flown: useFlight.getState().flown || !flight.on });
     }
-    kit.rocket?.pose(flight.T, cam);
+    kit.rocket?.pose(flight.T, cam); for (let i = 0; i < kit.stages.length; i++) { const o = kit.stages[i]; rod(i, axle.compose(o.position, o.quaternion, o.scale).premultiply(kit.g.rocket.matrix), 1, 0, i ? 9.5 : 14.4, 0.9, o.visible && kit.g.rocket.visible ? 1 : 0); }
     // ---- camera
     s.px += (s.tx - s.px) * (1 - Math.exp(-dt * 4)); s.py += (s.ty - s.py) * (1 - Math.exp(-dt * 4));
     if (Math.abs(s.tx - s.px) + Math.abs(s.ty - s.py) > 0.002 && ui.focus === "desk") busy = true;
@@ -196,7 +201,7 @@ function World({ low }: { low: boolean }) {
     if (s.p < 1) { s.p = Math.min(1, s.p + dt / s.dur); busy = true; }
     if (ui.focus === "car") { const k = 1 - Math.exp(-dt * 7); s.az += (s.taz - s.az) * k; const up = kit.car.clear(stage, s.az, s.tel, s.tzoom); s.el += (up - s.el) * k; s.zoom += (s.tzoom - s.zoom) * k; if (Math.abs(s.taz - s.az) + Math.abs(up - s.el) + Math.abs(s.tzoom - s.zoom) > 0.0012) busy = true; }
     if (kit.car.update(dt)) busy = true;
-    kit.pencil.take(ui.focus === "pencil"); if (kit.pencil.update(dt)) busy = true; { const q = kit.pencil; glow.held.value = q.hold; glow.tip.value.set(q.tip.x, q.tip.z, q.far.x, q.far.z); }
+    kit.pencil.take(ui.focus === "pencil"); if (kit.pencil.update(dt)) busy = true; glow.held.value = kit.pencil.hold; rod(2, kit.g.pencil.matrix, 0, 8.3, -7.9, 0.44, kit.pencil.hold);
     // ---- the lights: the studio goes out, then a lamp comes on
     const late = ui.night ? 1 : 0; if (s.night !== late) {
       s.night = reduced ? late : clamp(s.night + Math.sign(late - s.night) * dt / 1.5, 0, 1); busy = true; const room = s.room, dark = s.night >= 0.5; if (room && dark && !room.dark) room.dark = lamplight(gl);
@@ -205,7 +210,8 @@ function World({ low }: { low: boolean }) {
       // the car notices the dark
       if (late && s.night > 0.6 && !s.auto && !useCar.getState().open.lamps) { s.auto = true; useCar.getState().toggle("lamps"); } if (!late && s.auto) { s.auto = false; if (useCar.getState().open.lamps) useCar.getState().toggle("lamps"); }
     }
-    { const c = kit.car, a = Math.cos(c.yaw), b = -Math.sin(c.yaw); glow.beam.value.set(c.x + a * 12.5 * c.k, c.z + b * 12.5 * c.k, a, b); glow.lit.value = c.light * dusk.value * 0.75; }
+    { const c = kit.car, a = Math.cos(c.yaw), b = -Math.sin(c.yaw); glow.beam.value.set(c.x + a * 12.5 * c.k, c.z + b * 12.5 * c.k, a, b); glow.lit.value = c.light * dusk.value * 0.75;
+      glow.car.value.set(c.x, c.z, a, b); glow.ride.value.set(c.lift / c.k, c.k, c.parts.length && kit.g.car.visible ? (30 * c.k + 1.4 * c.lift) ** 2 : 0); }
     const e = inOut(s.p), to = ui.focus === "car" ? kit.car.view(stage, s.az, s.el, s.zoom) : ui.focus === "rocket" ? rocketView(stage, flight.T, reduced) : ui.focus === "pencil" && pad(stage) ? writePose(stage, pad(stage)!) : target(ui.focus, stage, s.px, s.py, kit.buds.r);
     if (s.from && s.p < 1) { cam.position.lerpVectors(s.from.pos, to.pos, e); cam.quaternion.slerpQuaternions(s.from.quat, to.quat, e); if (s.arc) glance(cam, s.from, to, e); }
     else { cam.position.copy(to.pos); cam.quaternion.copy(to.quat); }
@@ -253,6 +259,16 @@ function seam(node: THREE.Object3D, list: THREE.BufferGeometry[]) {
     for (let i = 0; i < p.count; i++) { const d = Math.abs(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).y - SEAM), k = 0.16 + 0.84 * smooth(clamp((d - 0.012) / 0.05, 0, 1)); if (k < 1) shut.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
     g.userData = { open, shut }; g.setAttribute("color", shut); list.push(g);
   });
+}
+
+const axle = new THREE.Matrix4(), end = new THREE.Vector3();
+/** Tells the desk where a round thing that moves is, so its shade goes with it: its two ends on its own axis (0 is x, 1 is y), its radius, and how much it counts. */
+function rod(i: number, m: THREE.Matrix4, axis: 0 | 1, from: number, to: number, r: number, on: number) {
+  const a = glow.rods.value[2 * i], b = glow.rods.value[2 * i + 1], ring = glow.ring.value[i]; ring.set(0, 0); if (!on) return; const e = m.elements, k = Math.hypot(e[0], e[1], e[2]);
+  end.set(0, 0, 0).setComponent(axis, from).applyMatrix4(m); a.set(end.x, end.y, end.z, r * k); end.set(0, 0, 0).setComponent(axis, to).applyMatrix4(m); b.set(end.x, end.y, end.z, 0);
+  // how far from its foot the shade can fall under either light; high up it has spread out to nothing
+  let far = 0, near = 1; for (const L of [glow.sun.value, glow.bulb.value]) { near = Math.min(near, clamp((0.6 * L.y - Math.min(a.y, b.y)) / (0.25 * L.y), 0, 1)); for (const q of [a, b]) { const s = q.y / Math.max(L.y - q.y, 0.25 * L.y); far = Math.max(far, Math.hypot(q.x + (q.x - L.x) * s - a.x, q.z + (q.z - L.z) * s - a.z) + 1.4 * L.w * s); } }
+  ring.set((far + r * k + 1) ** 2, on * near);
 }
 
 const tone = new THREE.Color(), eye = new THREE.Vector3(), face = new THREE.Matrix4(), turnTo = new THREE.Quaternion();

@@ -24,7 +24,7 @@ export class Pencil {
   /** 0 lying on the desk, 1 in the hand */
   hold = 0; private goal = 0; private lift = 1; private down = false;
   readonly tip = new THREE.Vector3(); private to = new THREE.Vector3(); private last: { x: number; y: number; mx: number; my: number; w: number } | null = null; private mid = new THREE.Vector3();
-  readonly far = new THREE.Vector3(); private pos = new THREE.Vector3(); private quat = new THREE.Quaternion();
+  private pos = new THREE.Vector3(); private quat = new THREE.Quaternion();
 
   constructor(private node: THREE.Object3D, root: THREE.Object3D) {
     this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: null }, n: dusk },
@@ -61,7 +61,7 @@ export class Pencil {
   update(dt: number) {
     if (!this.goal && !this.hold) return false; const still = reducedNow(), k = still ? 1 : 1 - Math.exp(-dt * 7), f = this.down || still ? 1 : 1 - Math.exp(-dt * 20);
     this.hold += (this.goal - this.hold) * k; if (Math.abs(this.goal - this.hold) < 0.002) this.hold = this.goal; this.tip.lerp(this.to, f); const up = this.down ? 0 : 1; this.lift += (up - this.lift) * (still ? 1 : 1 - Math.exp(-dt * 26));
-    const h = this.hold * this.hold * (3 - 2 * this.hold); this.pos.copy(LEAN).multiplyScalar(-TIP).add(this.tip); this.pos.y += 0.06 + this.lift * 0.9; this.far.copy(LEAN).multiplyScalar(-15).add(this.tip);
+    const h = this.hold * this.hold * (3 - 2 * this.hold); this.pos.copy(LEAN).multiplyScalar(-TIP).add(this.tip); this.pos.y += 0.06 + this.lift * 0.9;
     this.node.matrix.compose(this.pos.lerp(this.p0, 1 - h).setY(this.pos.y + Math.sin(h * Math.PI) * 1.6), this.quat.copy(this.q0).slerp(HELD, h), this.one); if (!this.hold) this.node.matrix.copy(this.rest); this.node.matrixWorldNeedsUpdate = true;
     return this.hold !== this.goal || this.tip.distanceToSquared(this.to) > 1e-4 || Math.abs(up - this.lift) > 0.004;
   }

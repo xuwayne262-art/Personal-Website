@@ -34,7 +34,7 @@ export function place(name: LayoutName) {
     else if (n === "airpods") out.airpods = mul(base, T(0, 2.36, 0));
     else if (n === "car") out.car = base;
     else if (n === "rocket") out.rocket = base;
-    else if (n === "pencil") out.pencil = mul(base, T(0, 0.39, 0));
+    else if (n === "pencil") out.pencil = mul(base, T(0, 0.446, 0));
   }
   return out;
 }

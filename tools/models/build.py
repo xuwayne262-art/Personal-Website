@@ -1,7 +1,10 @@
 """Builds every physical object on the desk, in centimetres, and bakes its light.
 
-  python tools/models/build.py models     -> public/models/desk.glb (raw, compressed later)
-  python tools/models/build.py shadows    -> public/img/shadow-<layout>.webp
+  python tools/models/build.py models             -> tools/models/desk-raw.glb (compressed later)
+  python tools/models/build.py shadows <layout>   -> public/img/shadow-<layout>.webp and night-<layout>.webp
+                                                     (needs rocket-raw.glb; "day" or "night" at the end bakes one of them, a width and a sample count give a quick look: shadows wide 640 48 night)
+
+Places come from src/scene/layouts.json, lamps from src/scene/lights.json. The page reads both too.
 
 Dimensions come from Apple's published specifications (iPad Pro 13-inch,
 iPhone 18 Pro, AirPods Pro 3). The geometry itself is original.
@@ -420,7 +423,7 @@ def place(L, rest):
             dev = base @ T((0, 2.36, 0))
             for k in OUT:
                 if k.startswith(("case_", "lid_")): M[k] = dev
-        elif n == "pencil": M["pencil"] = base @ T((0, .39, 0))
+        elif n == "pencil": M["pencil"] = base @ T((0, .446, 0))
         elif n == "rocket":
             for k in OUT:
                 if k.startswith("rocket:"): M[k] = base @ T((0, RISE.get(k[7:].split("__")[0].split("_")[0], 0), 0)) @ R(-90, "X") @ OUT[k].matrix_basis  # the importer lays it on its back
@@ -441,37 +444,66 @@ def export():
     print(tris, sum(tris.values()), os.path.getsize(p))
 
 DESK = {"wide": (122, 88, 0), "tall": (76, 84, 6), "phone": (40, 44, 3), "land": (68, 58, -2)}
-def shadows(which):
-    """Everything that stays put. The car carries its own shadow, because visitors move it."""
+FLIES = ("booster", "ship", "fin", "flap")
+LIGHTS = os.path.join(ROOT, "src/scene/lights.json")
+def desk_scene(which):
+    """The desk as the page arranges it, without what moves: the car and the flying stages are shaded live, in src/scene/materials.ts.
+    Returns light(when, lit), which sets the lamps, and share(px, samples): how much of the light that would reach an empty desk still does."""
+    from scipy.ndimage import gaussian_filter, zoom
     rest, _ = build_all(); L = json.load(open(os.path.join(ROOT, "src/scene/layouts.json")))[which]
     bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "tools/models/rocket-raw.glb"))
     for o in list(bpy.context.selected_objects):
-        if o.type == "MESH": o.parent = None; o.name = "rocket:" + o.name; OUT[o.name] = o
-    M = place(L, rest)
-    for o in list(bpy.context.scene.objects):
+        if o.type == "MESH" and not o.name.startswith(FLIES): o.parent = None; o.name = "rocket:" + o.name; OUT[o.name] = o
+    M = place(L, rest); things = []; w, d, cz = DESK[which]; s = bpy.context.scene
+    def dull(name, v):
+        m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value = (v, v, v, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0; return m
+    grey = dull("thing", .3)  # bright things would light their own contact lines away
+    for o in list(s.objects):
         if o.name not in M: bpy.data.objects.remove(o); continue
-        o.matrix_world = M[o.name]; o.visible_camera = False
-    w, d, cz = DESK[which]; s = bpy.context.scene
-    bpy.ops.mesh.primitive_plane_add(size=1); pl = bpy.context.object
+        o.matrix_world = M[o.name]; o.visible_camera = False; o.data.materials.clear(); o.data.materials.append(grey); things.append(o)
+    bpy.ops.mesh.primitive_plane_add(size=1); pl = bpy.context.object; pl.data.materials.append(dull("desk", .8))
     pl.matrix_world = Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Diagonal((600, 600, 1, 1))
-    m = bpy.data.materials.new("desk"); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (.8, .8, .8, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0; pl.data.materials.append(m)
-    wd = bpy.data.worlds.new("w"); s.world = wd; wd.use_nodes = True; wd.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); wd.node_tree.nodes["Background"].inputs[1].default_value = .55
-    k = {"phone": .5, "land": .6}.get(which, 1)
-    def area(pos, size, e, target=(0, 0, 0)):
-        l = bpy.data.lights.new("a", "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y = size[0] * k, size[1] * k; l.energy = e * k * k; l.normalize = True if hasattr(l, "normalize") else None
-        o = bpy.data.objects.new("a", l); bpy.context.collection.objects.link(o); p = Vector(pos) * k
+    wd = bpy.data.worlds.new("w"); s.world = wd; wd.use_nodes = True; sky = wd.node_tree.nodes["Background"]; sky.inputs[0].default_value = (1, 1, 1, 1); lamps = []
+    def area(pos, size, power, target=(0, 0, 0)):
+        l = bpy.data.lights.new("a", "AREA"); l.shape = "RECTANGLE" if len(size) > 1 else "DISK"; l.size = size[0]
+        if len(size) > 1: l.size_y = size[1]
+        l.energy = power; o = bpy.data.objects.new("a", l); bpy.context.collection.objects.link(o); p = Vector(pos); lamps.append(o)
         o.matrix_world = Matrix.Translation(p) @ (Vector(target) - p).to_track_quat("-Z", "Y").to_matrix().to_4x4()
-    area((-46, 78, -34), (46, 40), 95000); area((60, 70, 30), (70, 60), 26000)
+    def light(when, lit):
+        for o in lamps: bpy.data.objects.remove(o)
+        lamps.clear(); k = lit["scale"][which]
+        if when == "day":
+            sky.inputs[1].default_value = lit["sky"]
+            for n in ("key", "fill"): area([x * k for x in lit[n]["pos"]], [x * k for x in lit[n]["size"]], lit[n]["power"] * k * k)
+        else:  # one warm lamp facing straight down; at its brightest spot a seventh of the light comes from the room
+            x, y, z, r = lit["lamp"][which]; e = 4 * y * y; area((x, y, z), (2 * r,), e, (x, 0, z)); sky.inputs[1].default_value = .14 * e / (math.pi * y) ** 2 / .86
     c = bpy.data.cameras.new("c"); c.type = "ORTHO"; c.ortho_scale = max(w, d); co = bpy.data.objects.new("c", c); bpy.context.collection.objects.link(co)
     co.matrix_world = Matrix.Translation((0, 200, cz)) @ Matrix.Rotation(-math.pi / 2, 4, "X"); c.clip_end = 1000; s.camera = co
-    R = 1536 if which == "wide" else 1280; q = R / max(w, d)
-    s.render.resolution_x, s.render.resolution_y = round(w * q), round(d * q)
-    s.cycles.samples = 160; s.cycles.use_denoising = True; s.view_settings.view_transform = "Raw"
-    s.render.image_settings.file_format = "OPEN_EXR" if False else "PNG"; s.render.image_settings.color_mode = "BW"; s.render.image_settings.color_depth = "16"
-    p = f"/tmp/shadow-{which}.png"; s.render.filepath = p
-    s.view_settings.exposure = -2.2
-    bpy.ops.render.render(write_still=True); print("rendered", p)
+    s.cycles.use_denoising = True; s.view_settings.view_transform = "Raw"; s.render.image_settings.file_format = "OPEN_EXR"; s.render.image_settings.color_depth = "32"
+    def look(px, n, bare):
+        for o in things: o.hide_render = bare
+        q = px / max(w, d); s.render.resolution_x, s.render.resolution_y = round(w * q), round(d * q); s.cycles.samples = n
+        s.render.filepath = f"/tmp/desk-{which}.exr"; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(s.render.filepath)
+        a = np.empty(len(im.pixels), np.float32); im.pixels.foreach_get(a); a = a.reshape(im.size[1], im.size[0], -1)[::-1, :, 0].copy(); bpy.data.images.remove(im); return a
+    def share(px, n):
+        a = look(px, n, False); e = gaussian_filter(look(320, 384, True), 4, mode="nearest")  # an empty desk is smooth: a small picture of it is enough
+        return np.clip(a / zoom(e, (a.shape[0] / e.shape[0], a.shape[1] / e.shape[1]), order=1), 0, 1.02)
+    return light, share
+
+def shadows(which, width=0, samples=0, only=("day", "night")):
+    lit = json.load(open(LIGHTS)); light, share = desk_scene(which)
+    for when in only:
+        light(when, lit); a = share(width or (2048 if which == "wide" else 1536), samples or 96); np.save(f"/tmp/shadow-{which}-{when}.npy", a); pack(a, which, when)
+
+def pack(a, which, when):
+    """Fades to exactly 1.0 at the rim and stores it evenly to the eye; the shader undoes both."""
+    from PIL import Image
+    h, k = a.shape; y, x = np.mgrid[0:h, 0:k]; e = np.clip(np.minimum(np.minimum(x, k - 1 - x) / (k * .12), np.minimum(y, h - 1 - y) / (h * .12)), 0, 1); e = e * e * (3 - 2 * e)
+    g = np.clip(1 - (1 - np.clip(a, 0, 1)) * e, 0, 1) ** (1 / 2.2); p = os.path.join(ROOT, f"public/img/{'shadow' if when == 'day' else 'night'}-{which}.webp")
+    Image.fromarray((g * 255 + np.random.default_rng(1).random(g.shape) - .5).clip(0, 255).astype(np.uint8)).save(p, quality=96, method=6); print(which, when, a.shape, round(float(g.min()), 3), os.path.getsize(p))
 
 if __name__ == "__main__":
-    {"models": export}.get(sys.argv[1], lambda: shadows(sys.argv[2]))()
+    if sys.argv[1:2] == ["models"]: export()
+    elif sys.argv[1:2] == ["shadows"]:
+        n = [int(a) for a in sys.argv[3:] if a.isdigit()]; shadows(sys.argv[2], *n, only=[a for a in sys.argv[3:] if not a.isdigit()] or ("day", "night"))
