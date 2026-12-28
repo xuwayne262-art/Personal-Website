@@ -48,15 +48,24 @@ export const site = {
     github: "https://github.com/xuwayne262-art",
     /** e.g. "https://www.linkedin.com/in/…". Empty hides the LinkedIn app and buttons. */
     linkedin: "https://www.linkedin.com/in/junwei-xu-364695339",
-    /** Shown in About. Empty hides it. */
+    /** Empty hides the Spotify app, its panel and its links. */
     spotify: "https://open.spotify.com/user/31oqnraozwmqz7uc4dhtvsbxahre",
-    /** Not shown anywhere on the site yet. */
+    /** Empty hides the Instagram app. */
     instagram: "https://www.instagram.com/hereswaynex/",
     /** The contact address already published on ucsdplans.com/about. */
     email: "xuwayne262@gmail.com",
     /** Put a PDF in /public/files and name it here ("/files/wayne-xu-resume.pdf"). */
     resume: "",
   },
+
+  /** The playlist in the Spotify panel: the id is the part of its link after /playlist/. */
+  playlist: { id: "33T72PHj2Zqp0lQVQX5LcF", name: "Party Hits Cust0m M1x" },
+
+  /** The Photos app. Put each picture in /public/photos with a square "-thumb" copy beside it. */
+  photos: [
+    { id: "snowboard", name: { en: "Snowboarding", zh: "单板滑雪" }, alt: { en: "Standing on a ski slope in black gear and a helmet, holding a snowboard upright", zh: "身穿黑色雪服、戴着头盔，在雪道上扶着一块单板" } },
+    { id: "fog", name: { en: "Fog over the slopes", zh: "雪道上的雾" }, alt: { en: "Low cloud over a pine-covered mountain with a ski run below", zh: "低云笼罩着长满松树的山，下方是一条雪道" } },
+  ] as { id: string; name: L; alt: L }[],
 
   github: {
     user: "xuwayne262-art",
@@ -100,6 +109,7 @@ export const wallpapers: { id: string; name: L; css: string }[] = [
   { id: "black", name: { en: "Black", zh: "纯黑" }, css: "#000000" },
   { id: "graphite", name: { en: "Graphite", zh: "石墨" }, css: "#17181a" },
   { id: "navy", name: { en: "Deep Navy", zh: "深海蓝" }, css: "#0b1524" },
+  { id: "fog", name: { en: "Fog", zh: "雾" }, css: "linear-gradient(rgba(10,18,32,.34),rgba(10,18,32,.12) 45%,rgba(6,10,18,.4)), url(/wallpapers/fog.jpg) center 72%/cover" },
   { id: "paper", name: { en: "Paper", zh: "纸白" }, css: "#d9d9dc" },
 ];
 

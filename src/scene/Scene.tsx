@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { reducedNow, usePrefs, useUI, type Focus } from "@/store/ui";
-import { DESK, VIEWS, casePose, deskPose, devicePose, listenPose, marketPose, screenFrame, type Pose, type Stage } from "./rig";
+import { CAR_ARC, DESK, VIEWS, carPose, casePose, deskPose, devicePose, listenPose, marketPose, screenFrame, type Pose, type Stage } from "./rig";
 import { BUD_X, HINGE_Z, SEAM, SCREENS, layoutOf, place, type LayoutName } from "./placement";
 import { deskMaterial, materials, screenMaterial, studio, PAPER } from "./materials";
 import { glassRects, pods, screens, usePods, useStage, wake } from "./stage";
@@ -14,10 +14,12 @@ import { SoftFocus } from "./softFocus";
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a), 0, 1);
 const inOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-const outBack = (x: number) => 1 + 2.1 * Math.pow(x - 1, 3) + 1.1 * Math.pow(x - 1, 2);
+/** A sprung hinge: leaves gently, runs a few degrees past, and settles. */
+const hinge = (x: number) => (x >= 1 ? 1 : 1 - Math.exp(-6 * x) * (Math.cos(7 * x) + (6 / 7) * Math.sin(7 * x)));
+const ease5 = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
-const LABEL = { ipad: ["iPad", "iPad"], iphone: ["iPhone", "iPhone"], monitor: ["Markets", "行情"], airpods: ["AirPods Pro", "AirPods Pro"] } as const;
+const LABEL = { ipad: ["iPad", "iPad"], iphone: ["iPhone", "iPhone"], monitor: ["Markets", "行情"], airpods: ["AirPods Pro", "AirPods Pro"], car: ["Ferrari F40", "法拉利 F40"] } as const;
 type Hit = keyof typeof LABEL;
 
 export default function Scene() {
@@ -42,17 +44,17 @@ function World({ low }: { low: boolean }) {
   const kit = useMemo(() => {
     const root = new THREE.Group(), gain = { ipad: { value: 0.3 }, iphone: { value: 0.3 }, monitor: { value: 0.28 } };
     const mats = materials(); const plain = mats.white.clone(); plain.vertexColors = false;
-    const g = Object.fromEntries(["ipad", "ipad_stand", "iphone", "iphone_stand", "monitor", "monitor_stand", "pencil", "airpods"].map((n) => { const o = new THREE.Group(); o.name = n; o.matrixAutoUpdate = false; root.add(o); return [n, o]; }));
+    const g = Object.fromEntries(["ipad", "ipad_stand", "iphone", "iphone_stand", "monitor", "monitor_stand", "pencil", "airpods", "car"].map((n) => { const o = new THREE.Group(); o.name = n; o.matrixAutoUpdate = false; root.add(o); return [n, o]; }));
     const lid = new THREE.Group(), lidIn = new THREE.Group(); lid.position.set(0, SEAM, HINGE_Z); lidIn.position.set(0, -SEAM, -HINGE_Z); lid.add(lidIn);
     const buds = { l: new THREE.Group(), r: new THREE.Group() };
     g.airpods.add(lid, buds.l, buds.r); buds.l.position.set(-BUD_X, 1, 0); buds.r.position.set(BUD_X, 1, 0);
     const desk = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)); desk.renderOrder = -1; root.add(desk);
     const hits: THREE.Mesh[] = [];
     const hit = (n: Hit, parent: THREE.Object3D, w: number, h: number, d: number, y = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); m.name = n; m.position.y = y; parent.add(m); hits.push(m); };
-    hit("ipad", g.ipad, 29, 22.4, 1); hit("iphone", g.iphone, 7.6, 15.4, 1.2); hit("monitor", g.monitor, 18.2, 12, 1.6); hit("monitor", g.monitor_stand, 9.5, 6, 7, 2.5); hit("airpods", g.airpods, 7, 5.6, 3.4);
+    hit("ipad", g.ipad, 29, 22.4, 1); hit("iphone", g.iphone, 7.6, 15.4, 1.2); hit("monitor", g.monitor, 18.2, 12, 1.6); hit("monitor", g.monitor_stand, 9.5, 6, 7, 2.5); hit("airpods", g.airpods, 7, 5.6, 3.4); hit("car", g.car, 27.4, 8.2, 14.4, 4);
     return { root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture>> };
   }, []);
-  const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, hover: null as Hit | null, layout: "" as string, loaded: false });
+  const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, az: 0.35, el: 0.27, taz: 0.35, tel: 0.27, hover: null as Hit | null, layout: "" as string, loaded: false });
 
   // studio light
   useEffect(() => { const rt = studio(gl); scene.environment = rt.texture; scene.environmentIntensity = 0.92; wake.fn = () => invalidate(); return () => { scene.environment = null; rt.dispose(); wake.fn = () => {}; }; }, [gl, scene, invalidate]);
@@ -78,6 +80,12 @@ function World({ low }: { low: boolean }) {
       // hold the poster until the first real frame is on the glass
       requestAnimationFrame(() => requestAnimationFrame(() => {
         invalidate(); setTimeout(() => live && useUI.getState().set({ ready: true }), 60);
+        // the car is the one object nobody has to wait for
+        loader.load("/models/car.glb", (car) => {
+          if (!live) return;
+          for (const n of [...car.scene.children]) { n.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const k = (m.material as THREE.Material).name; (m.material as THREE.Material).dispose(); m.material = kit.mats[k === "lens" ? "clear" : k] ?? kit.mats.brick; }); kit.g.car.add(n); }
+          invalidate();
+        }, undefined, () => {});
         // compile the glass shader while nothing is moving, so the first panel opens without a hitch
         setTimeout(() => { if (!live || low) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMaterial()); m.position.set(0, -50, 0); gl.compileAsync(m, cam, scene).finally(() => { m.geometry.dispose(); }); }, 900);
       }));
@@ -106,17 +114,21 @@ function World({ low }: { low: boolean }) {
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && !reducedNow()) { st.current.tx = (e.clientX / stage.vw) * 2 - 1; st.current.ty = (e.clientY / stage.vh) * 2 - 1; invalidate(); }
-      if (e.target === el) show(pick(e), e); else show(null);
+      if (e.target === el && useUI.getState().focus !== "car") show(pick(e), e); else show(null);
     };
-    let down: { x: number; y: number } | null = null;
-    const pd = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; };
+    let down: { x: number; y: number } | null = null, turn: { id: number; x: number; y: number; vx: number; t: number } | null = null;
+    const arc = CAR_ARC[stage.layout], swing = (dx: number, dy: number) => { const s = st.current; s.taz = clamp(s.taz - dx, arc[0], arc[1]); s.tel = clamp(s.tel + dy, 0.07, 1); invalidate(); };
+    const pd = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; if (useUI.getState().focus === "car") { turn = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, t: e.timeStamp }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; } };
+    const pull = (e: PointerEvent) => { if (!turn || e.pointerId !== turn.id) return; const k = 4.4 / Math.min(stage.vw, 900), dx = (e.clientX - turn.x) * k, dt = Math.max(1, e.timeStamp - turn.t); turn.vx = turn.vx * 0.5 + (dx / dt) * 0.5; swing(dx, (e.clientY - turn.y) * k * 0.6); turn.x = e.clientX; turn.y = e.clientY; turn.t = e.timeStamp; };
+    const drop = (e: PointerEvent) => { if (turn && e.pointerId === turn.id) { if (e.timeStamp - turn.t < 60) swing(turn.vx * 190, 0); turn = null; el.style.cursor = "grab"; } };
+    const keys = (e: KeyboardEvent) => { if (useUI.getState().focus !== "car") return; const d = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.14], ArrowDown: [0, -0.14] }[e.key]; if (d) { e.preventDefault(); swing(d[0], d[1]); } };
     const pu = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return; const h = pick(e), ui = useUI.getState(); show(null);
       if (!h) { if (ui.focus !== "desk") ui.setFocus("desk"); return; }
       ui.setFocus(h === "monitor" ? "market" : h);
     };
-    addEventListener("pointermove", move); el.addEventListener("pointerdown", pd); el.addEventListener("pointerup", pu);
-    return () => { removeEventListener("pointermove", move); el.removeEventListener("pointerdown", pd); el.removeEventListener("pointerup", pu); };
+    addEventListener("pointermove", move); el.addEventListener("pointerdown", pd); el.addEventListener("pointermove", pull); el.addEventListener("pointerup", drop); el.addEventListener("pointercancel", drop); el.addEventListener("pointerup", pu); addEventListener("keydown", keys);
+    return () => { removeEventListener("keydown", keys); el.removeEventListener("pointermove", pull); el.removeEventListener("pointerup", drop); el.removeEventListener("pointercancel", drop); removeEventListener("pointermove", move); el.removeEventListener("pointerdown", pd); el.removeEventListener("pointerup", pu); };
   }, [gl, cam, kit, stage, invalidate]);
 
   const glass = useRef(new Map<string, { mesh: THREE.Mesh; key: string }>());
@@ -143,14 +155,15 @@ function World({ low }: { low: boolean }) {
     if (s.key !== key) {
       const resized = s.key && !s.key.startsWith(ui.focus + stage.layout) ? false : true;
       s.from = s.key ? { pos: cam.position.clone(), quat: cam.quaternion.clone() } : null; s.p = !s.from || resized || reduced ? 1 : 0; s.key = key;
-      s.dur = ui.focus === "airpods" ? 1.0 : 1.15;
+      s.dur = ui.focus === "airpods" ? 1.25 : 1.15; if (ui.focus === "car") { const a = CAR_ARC[stage.layout]; s.az = s.taz = clamp(stage.layout === "tall" ? -0.35 : stage.layout === "phone" ? 0.35 : 0.72, a[0], a[1]); s.el = s.tel = 0.3; }
     }
     if (s.p < 1) { s.p = Math.min(1, s.p + dt / s.dur); busy = true; }
-    const e = inOut(s.p), to = target(ui.focus, stage, s.px, s.py);
+    if (ui.focus === "car") { const k = 1 - Math.exp(-dt * 7); s.az += (s.taz - s.az) * k; s.el += (s.tel - s.el) * k; if (Math.abs(s.taz - s.az) + Math.abs(s.tel - s.el) > 0.0008) busy = true; }
+    const e = inOut(s.p), to = ui.focus === "car" ? carPose(stage, s.az, s.el) : target(ui.focus, stage, s.px, s.py, kit.buds.r);
     if (s.from && s.p < 1) { cam.position.lerpVectors(s.from.pos, to.pos, e); cam.quaternion.slerpQuaternions(s.from.quat, to.quat, e); }
     else { cam.position.copy(to.pos); cam.quaternion.copy(to.quat); }
     // the earbud passes close to the lens; everywhere else a far near-plane keeps depth precise
-    const near = ui.focus === "airpods" || s.p < 1 ? 0.5 : 6; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
+    const near = ui.focus === "airpods" || s.p < 1 ? 0.5 : ui.focus === "car" ? 3 : 6; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
     for (const d of ["ipad", "iphone"] as const) {
       const goal = ui.focus === d ? 1 : 0, was = s.f[d]; s.f[d] = s.p >= 1 ? goal : goal ? Math.max(was, e) : Math.min(was, 1 - e);
@@ -159,11 +172,11 @@ function World({ low }: { low: boolean }) {
     // ---- live HTML on the physical screens
     for (const d of ["ipad", "iphone", "monitor"] as const) { const el = screens[d]; if (el) project(el, d, stage, cam, d === "monitor" ? 0 : s.f[d], s.p >= 1); }
     // ---- AirPods pose
-    const t = pods.t, open = span(t, 0.14, 0.34);
-    kit.lid.rotation.x = -THREE.MathUtils.degToRad(104) * (open >= 1 ? 1 : clamp(outBack(open), 0, 1.06) * smooth(Math.min(1, open * 1.6)));
-    for (const g of kit.lips) { const c = open > 0.12 ? g.userData.open : g.userData.shut; if (g.attributes.color !== c) g.setAttribute("color", c); }
-    kit.mats.led.emissiveIntensity = 2.6 * smooth(span(t, 0.27, 0.32)) * (t >= 1 ? 0.65 : 1);
-    budPath(kit.buds.r, t); kit.buds.r.visible = t < 0.94;
+    const t = pods.t, open = span(t, 0.12, 0.46);
+    kit.lid.rotation.x = -THREE.MathUtils.degToRad(104) * hinge(open);
+    for (const g of kit.lips) { const c = open > 0.08 ? g.userData.open : g.userData.shut; if (g.attributes.color !== c) g.setAttribute("color", c); }
+    kit.mats.led.emissiveIntensity = 2.6 * smooth(span(t, 0.22, 0.32)) * (t >= 1 ? 0.65 : 1);
+    budPath(kit.buds.r, t); kit.buds.r.visible = t < 0.955;
     // ---- glass slabs behind spatial panels
     const wantGlass = !low && usePrefs.getState().spatial;
     for (const [id, g] of glass.current) if (!glassRects.has(id) || !wantGlass) { scene.remove(g.mesh); g.mesh.geometry.dispose(); (g.mesh.material as THREE.Material).dispose(); glass.current.delete(id); }
@@ -173,7 +186,7 @@ function World({ low }: { low: boolean }) {
     const covered = stage.full && s.p >= 1 && (ui.focus === "ipad" || ui.focus === "iphone") && (ui.focus === "ipad" || stage.phone);
     gl.domElement.style.visibility = covered ? "hidden" : "visible";
     if (!covered) {
-      const blur = ui.focus === "airpods" && !low ? smooth(span(t, 0.4, 0.56)) * (1 - smooth(span(t, 0.86, 1))) : 0;
+      const blur = ui.focus === "airpods" && !low ? ease5(span(t, 0.34, 0.6)) * (1 - ease5(span(t, 0.84, 1))) : 0;
       if (blur > 0.01) { soft.current ??= new SoftFocus(); soft.current.render(gl, scene, cam, kit.buds.r, blur); }
       else gl.render(scene, cam);
     }
@@ -195,10 +208,15 @@ function seam(node: THREE.Object3D, list: THREE.BufferGeometry[]) {
   });
 }
 
-function target(f: Focus, s: Stage, px: number, py: number): Pose {
+const eye = new THREE.Vector3(), face = new THREE.Matrix4(), turnTo = new THREE.Quaternion();
+function target(f: Focus, s: Stage, px: number, py: number, bud: THREE.Object3D): Pose {
   if (f === "ipad" || f === "iphone") return devicePose(s, f in layoutOf(s.layout) ? f : "iphone");
   if (f === "market") return marketPose(s);
-  if (f === "airpods") { const a = casePose(s), b = listenPose(s), k = smooth(span(pods.t, 0.8, 1)); return { pos: a.pos.lerp(b.pos, k), quat: a.quat.slerp(b.quat, k) }; }
+  if (f === "airpods") { const a = casePose(s), b = listenPose(s), k = ease5(span(pods.t, 0.74, 1));
+    // your head follows the earbud a little as it rises, then you lean back
+    const w = 0.22 * ease5(span(pods.t, 0.26, 0.5)) * (1 - ease5(span(pods.t, 0.6, 0.86)));
+    if (w > 0.001) { eye.copy(bud.position).applyMatrix4(place(s.layout).airpods); turnTo.setFromRotationMatrix(face.lookAt(a.pos, eye, new THREE.Vector3(0, 1, 0))); a.quat.slerp(turnTo, w); a.pos.lerp(eye, w * 0.18); }
+    return { pos: a.pos.lerp(b.pos, k), quat: a.quat.slerp(b.quat, k) }; }
   return deskPose(s, px * 0.05, -py * 0.022);
 }
 
@@ -218,27 +236,32 @@ function project(el: HTMLElement, d: "ipad" | "iphone" | "monitor", s: Stage, ca
   else el.style.transform = `matrix3d(${[e[0], e[1], 0, e[3], e[4], e[5], 0, e[7], 0, 0, 1, 0, e[12], e[13], 0, e[15]].map((n) => (n / q).toFixed(9)).join(",")})`;
 }
 
-/** The right earbud: out of its well, turned to face you, then past your shoulder and into your ear. */
+/** Monotone cubic through (time, value) keys: every stop is passed through, none is stopped at. */
+function through(K: [number, number][]) {
+  const n = K.length, d = K.slice(1).map((k, i) => (k[1] - K[i][1]) / (k[0] - K[i][0])), m = K.map((_, i) => (i === 0 ? 0 : i === n - 1 ? d[n - 2] : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
+  return (x: number) => { let i = 0; while (i < n - 2 && x > K[i + 1][0]) i++; const h = K[i + 1][0] - K[i][0], u = clamp((x - K[i][0]) / h, 0, 1), u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * K[i][1] + (u3 - 2 * u2 + u) * h * m[i] + (3 * u2 - 2 * u3) * K[i + 1][1] + (u3 - u2) * h * m[i + 1]; };
+}
+
+/** The right earbud: drawn up out of its well, turned to face you as it comes, then past your shoulder and into your ear. One unbroken move. */
 function makeBudPath(s: Stage) {
   const base = place(s.layout).airpods, inv = base.clone().invert(), c = casePose(s), k = layoutOf(s.layout).airpods!.scale;
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(c.quat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quat), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quat);
   const at = (f: number, r: number, u: number) => c.pos.clone().addScaledVector(fwd, f).addScaledVector(right, r).addScaledVector(up, u).applyMatrix4(inv);
-  const rest = new THREE.Vector3(BUD_X, 1, 0), lift = new THREE.Vector3(BUD_X, 4.6, 0.25), narrow = s.vw < s.vh;
-  const P = [rest, lift, at(15, narrow ? 0.4 : 1.4, 0.4), at(6, 1.35, 0.25), at(1.2, 1.9, 0.1), at(-3, 2.1, 0)];
-  const path = new THREE.CatmullRomCurve3(P.slice(1), false, "centripetal");
+  const narrow = s.vw < s.vh, rest = new THREE.Vector3(BUD_X, 1, 0);
+  // straight up until the stem is clear of the case, then a long arc toward the eye
+  const path = new THREE.CatmullRomCurve3([rest, new THREE.Vector3(BUD_X, 2.5, 0), new THREE.Vector3(BUD_X + 0.05, 4.3, 0.2), at(16.5, narrow ? 0.35 : 1.1, 0.7), at(13.8, narrow ? 0.5 : 1.5, 0.35), at(6.2, 1.35, 0.2), at(1.6, 1.75, 0.05), at(-3, 2.2, -0.1)], false, "centripetal");
+  const when = through([[0, 0], [0.13, 1], [0.24, 2], [0.5, 3], [0.68, 4], [0.84, 5], [0.93, 6], [1, 7]]);
   const q0 = new THREE.Quaternion(), qi = new THREE.Quaternion().setFromRotationMatrix(inv.clone().scale(new THREE.Vector3(k, k, k)));
   // face-on, stem down, tip toward the head and slightly behind
-  const show = qi.clone().multiply(c.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.16, -0.5, 0.12)));
-  const ear = qi.clone().multiply(c.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.1, 0.55, -0.18)));
-  const spin = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+  const show = qi.clone().multiply(c.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, -0.62, 0.14)));
+  const ear = qi.clone().multiply(c.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0.6, -0.22)));
+  const lean = new THREE.Quaternion(), E = new THREE.Euler();
   return (o: THREE.Group, t: number) => {
-    const a = smooth(span(t, 0.36, 0.5)), b = span(t, 0.48, 0.94);
-    if (b <= 0) { o.position.lerpVectors(rest, lift, a); o.quaternion.copy(q0); return; }
-    // drifts, hangs for a beat, then accelerates past the camera
-    const u = b < 0.55 ? 0.42 * inOut(b / 0.55) : 0.42 + 0.58 * Math.pow((b - 0.55) / 0.45, 2.1);
-    path.getPoint(u, o.position);
-    const r = inOut(span(b, 0, 0.56)); o.quaternion.slerpQuaternions(q0, show, r).multiply(spin.setFromAxisAngle(Y, (1 - r) * r * 3.2));
-    o.quaternion.slerp(ear, smooth(span(b, 0.55, 0.9)));
+    const b = span(t, 0.27, 0.95); if (b <= 0) { o.position.copy(rest); o.quaternion.copy(q0); return; }
+    path.getPoint(when(b) / 7, o.position);
+    o.quaternion.slerpQuaternions(q0, show, ease5(span(b, 0.12, 0.6))).slerp(ear, ease5(span(b, 0.54, 0.97)));
+    // weight: it lags behind its own movement, then catches up
+    const w = Math.sin(span(b, 0.14, 0.92) * Math.PI); o.quaternion.multiply(lean.setFromEuler(E.set(0.16 * w * Math.sin(b * 7.4), 0.24 * w * Math.sin(b * 5.2 + 0.5), -0.1 * w * Math.cos(b * 6.1))));
   };
 }
 
@@ -246,7 +269,7 @@ const glassMaterial = () => new THREE.MeshPhysicalMaterial({ transmission: 1, ro
 /** A real slab of glass, refracting the desk, held exactly behind an HTML panel. */
 function slab(id: string, el: HTMLElement, all: Map<string, { mesh: THREE.Mesh; key: string }>, scene: THREE.Scene, cam: THREE.PerspectiveCamera, s: Stage) {
   const r = el.getBoundingClientRect(), D = 9 + (Number(el.dataset.depth) || 0) * 0.25, k = (2 * D * Math.tan((cam.fov * Math.PI) / 360)) / s.vh;
-  const o = Number(getComputedStyle(el).opacity), rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 30, sc = el.offsetWidth ? r.width / el.offsetWidth : 1, key = `${el.offsetWidth}x${el.offsetHeight}x${D}x${s.vh}`;
+  const o = Number(getComputedStyle(el).opacity) * Number(getComputedStyle(el.parentElement!).opacity), rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 30, sc = el.offsetWidth ? r.width / el.offsetWidth : 1, key = `${el.offsetWidth}x${el.offsetHeight}x${D}x${s.vh}`;
   let g = all.get(id);
   if (!g) { g = { mesh: new THREE.Mesh(undefined, glassMaterial()), key: "" }; all.set(id, g); scene.add(g.mesh); }
   if (g.key !== key) {

@@ -1,7 +1,9 @@
 "use client";
-import { SkipBack, SkipForward, Volume1, Volume2, Waves } from "lucide-react";
+import { ChevronRight, SkipBack, SkipForward, Volume1, Volume2, Waves } from "lucide-react";
 import { tracks, useAudio } from "@/lib/audio";
-import { usePrefs, useT } from "@/store/ui";
+import { usePrefs, useT, useUI } from "@/store/ui";
+import { site } from "@/config/site";
+import { SPOTIFY } from "@/os/icons";
 import { Bars, PlayIcon } from "@/os/StatusBar";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -15,6 +17,7 @@ export function AudioPanel({ onDisconnect }: { onDisconnect: () => void }) {
       <div className="ap-ctl"><button aria-label={t("Previous", "上一首")} onClick={() => a.next(-1)}><SkipBack fill="currentColor" strokeWidth={0} /></button><button className="big" aria-label={a.playing ? t("Pause", "暂停") : t("Play", "播放")} onClick={a.toggle}><PlayIcon on={a.playing} /></button><button aria-label={t("Next", "下一首")} onClick={() => a.next(1)}><SkipForward fill="currentColor" strokeWidth={0} /></button></div>
       {a.error && <p className="ap-err" role="alert">{t("The audio did not load.", "音频加载失败。")}</p>}
       <label className="ap-vol"><Volume1 /><input type="range" min="0" max="1" step="0.01" value={vol} aria-label={t("Volume", "音量")} onChange={(e) => set({ volume: +e.target.value })} style={{ ["--v" as string]: vol }} /><Volume2 /></label>
+      {site.links.spotify && <button className="ap-sp" onClick={() => useUI.getState().addGadget("music")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SPOTIFY} /></svg><span><b>{t("My playlist", "我的歌单")}</b><small>{site.playlist.name}</small></span><ChevronRight /></button>}
       <footer><button aria-pressed={amb && a.playing} onClick={() => (amb ? (a.playing ? a.pause() : a.play()) : a.play(tracks.find((x) => x.id === "ambient")))}><Waves />{t("Ambient", "环境音")}</button><button onClick={onDisconnect}>{t("Disconnect", "断开连接")}</button></footer>
     </div>
   );

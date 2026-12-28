@@ -19,9 +19,12 @@ export const apps: Record<AppId, { name: L; view: ComponentType<AppProps>; pop?:
   settings: { name: { en: "Settings", zh: "设置" }, view: lazy(() => import("@/apps/Settings")) },
   linkedin: { name: { en: "LinkedIn", zh: "领英" }, view: lazy(() => import("@/apps/LinkedIn")) },
   github: { name: { en: "GitHub", zh: "GitHub" }, view: lazy(() => import("@/apps/GitHub")), pop: true },
+  photos: { name: { en: "Photos", zh: "照片" }, view: lazy(() => import("@/apps/Photos")), pop: true },
+  instagram: { name: { en: "Instagram", zh: "Instagram" }, view: lazy(() => import("@/apps/Instagram")), pop: true },
+  spotify: { name: { en: "Spotify", zh: "Spotify" }, view: lazy(() => import("@/apps/Spotify")), pop: true },
 };
-export const visible = (id: AppId) => (id === "linkedin" ? !!site.links.linkedin : id === "github" ? !!site.links.github : id === "mail" ? !!site.links.email : true);
+export const visible = (id: AppId) => (id === "linkedin" ? !!site.links.linkedin : id === "github" ? !!site.links.github : id === "mail" ? !!site.links.email : id === "instagram" ? !!site.links.instagram : id === "spotify" ? !!site.links.spotify : id === "photos" ? site.photos.length > 0 : true);
 export const homeApps: Record<"ipad" | "iphone", { grid: AppId[]; dock: AppId[] }> = {
-  ipad: { grid: (["news", "calendar", "files", "github", "linkedin", "settings"] as AppId[]).filter(visible), dock: (["safari", "about", "stocks", "notes", "mail"] as AppId[]).filter(visible) },
-  iphone: { grid: (["about", "stocks", "news", "calendar", "files", "github", "linkedin", "settings"] as AppId[]).filter(visible), dock: (["safari", "notes", "mail", "about"] as AppId[]).filter(visible).slice(0, 3) },
+  ipad: { grid: (["news", "calendar", "photos", "files", "instagram", "linkedin", "github", "settings"] as AppId[]).filter(visible), dock: (["safari", "about", "stocks", "notes", "spotify", "mail"] as AppId[]).filter(visible) },
+  iphone: { grid: (["about", "stocks", "news", "calendar", "photos", "files", "instagram", "linkedin", "github", "settings"] as AppId[]).filter(visible), dock: (["safari", "notes", "spotify", "mail"] as AppId[]).filter(visible) },
 };

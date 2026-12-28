@@ -3,8 +3,10 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { L } from "@/config/site";
 
-export type Focus = "desk" | "ipad" | "iphone" | "market" | "airpods";
-export type AppId = "safari" | "about" | "stocks" | "news" | "notes" | "files" | "calendar" | "mail" | "settings" | "linkedin" | "github";
+export type Focus = "desk" | "ipad" | "iphone" | "market" | "airpods" | "car";
+/** Glass panels that float over the desk. Any of them can be open at once; the last one is in front. */
+export type Gadget = "market" | "audio" | "music";
+export type AppId = "safari" | "about" | "stocks" | "news" | "notes" | "files" | "calendar" | "mail" | "settings" | "linkedin" | "github" | "instagram" | "spotify" | "photos";
 export type Lang = "en" | "zh";
 export type Quality = "auto" | "high" | "low";
 
@@ -23,6 +25,7 @@ interface UI {
   focus: Focus; touched: boolean; work: boolean; ready: boolean; webgl: boolean | null;
   /** where a spatial app window came from, so it can be sent back */
   spatial: { id: AppId; x: number; y: number; w: number; h: number; z: number; min: boolean }[];
+  gadgets: Gadget[]; gz: Partial<Record<Gadget, number>>; addGadget: (g: Gadget) => void; dropGadget: (g: Gadget) => void;
   notes: Note[]; banner: Note | null;
   setFocus: (f: Focus) => void; set: (p: Partial<UI>) => void;
   notify: (title: string, body?: string, app?: AppId) => void;
@@ -30,8 +33,10 @@ interface UI {
 }
 let nid = 0, z = 1;
 export const useUI = create<UI>((set, get) => ({
-  focus: "desk", touched: false, work: false, ready: false, webgl: null, spatial: [], notes: [], banner: null,
-  setFocus: (focus) => set({ focus, touched: true }),
+  focus: "desk", touched: false, work: false, ready: false, webgl: null, spatial: [], gadgets: [], gz: {}, notes: [], banner: null,
+  setFocus: (focus) => { const g = focus === "market" ? "market" : focus === "airpods" ? "audio" : null; set({ focus, touched: true }); if (g) get().addGadget(g); },
+  addGadget: (g) => { if (get().gadgets.at(-1) !== g || (get().gz[g] ?? 0) < z) set({ gadgets: [...get().gadgets.filter((x) => x !== g), g], gz: { ...get().gz, [g]: ++z } }); },
+  dropGadget: (g) => { const gadgets = get().gadgets.filter((x) => x !== g), f = get().focus; set({ gadgets, ...(!gadgets.length && (f === "market" || f === "airpods") ? { focus: "desk" } : {}) }); },
   set: (p) => set(p),
   notify: (title, body, app) => {
     const n = { id: ++nid, title, body, app, at: Date.now() };
@@ -39,6 +44,7 @@ export const useUI = create<UI>((set, get) => ({
     setTimeout(() => get().banner?.id === n.id && set({ banner: null }), 3600);
   },
   popOut: (id) => {
+    if (id === "stocks" || id === "spotify") { set({ focus: "desk", touched: true }); get().addGadget(id === "stocks" ? "market" : "music"); return; }
     const vw = innerWidth, vh = innerHeight, w = Math.min(760, vw - 24), h = Math.min(560, vh - 150), n = get().spatial.length;
     set({ focus: "desk", touched: true, spatial: [...get().spatial.filter((s) => s.id !== id), { id, w, h, x: (vw - w) / 2 + n * 28, y: Math.max(20, (vh - h) / 2 - 30 + n * 24), z: ++z, min: false }] });
   },

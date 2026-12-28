@@ -26,7 +26,7 @@ export function Device({ kind, w, h }: { kind: OS["kind"]; w: number; h: number 
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className={`os os-${kind}`} ref={(n) => { root.current = n; screens[kind] = n; }} data-theme={theme} data-short={(phone && h < 500) || undefined} data-wall={light ? "light" : "dark"} style={{ background: paper.css, ["--sat" as string]: `${st}px`, ["--dw" as string]: `${w}px`, ["--dh" as string]: `${h}px` }} lang={t.lang === "zh" ? "zh-CN" : "en"}
+      <div className={`os os-${kind}${!phone && h > w ? " tall" : phone && w < 350 && h > 500 ? " tiny" : ""}`} ref={(n) => { root.current = n; screens[kind] = n; }} data-theme={theme} data-short={(phone && h < 500) || undefined} data-wall={light ? "light" : "dark"} style={{ background: paper.css, ["--sat" as string]: `${st}px`, ["--dw" as string]: `${w}px`, ["--dh" as string]: `${h}px` }} lang={t.lang === "zh" ? "zh-CN" : "en"}
         inert={!active || undefined} aria-label={phone ? "iPhone" : "iPad"} role="application">
         <Home behind={!home} />
         {list.map((x, i) => <AppWindow key={x!.id} win={x!} index={i} count={list.length} />)}

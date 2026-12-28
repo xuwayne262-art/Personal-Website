@@ -96,6 +96,6 @@ python tools/audio/compose.py
 
 ## Credits
 
-Models, desk lighting, music, app icons and interface code were made for this project. Fonts: Inter (OFL). Icons inside apps: Lucide (ISC). Charts without a key: TradingView.
+Models (except the car), desk lighting, music, app icons and interface code were made for this project. The Ferrari F40 is LEGO set 10248 as an LDraw model by Magnus Forsberg, built from the LDraw Parts Library, both under CC BY 2.0; `tools/models/car.py` converts, colours and lights it. LEGO and Ferrari are marks of their owners. Instagram and Spotify logo paths: Simple Icons (CC0). The Spotify panel is Spotify's own embed. Fonts: Inter (OFL). Icons inside apps: Lucide (ISC). Charts without a key: TradingView.
 
 An independent personal portfolio. Not affiliated with or endorsed by Apple Inc. or UC San Diego. Product names and marks belong to their owners. UCSDPlans is an independent, student-created website.

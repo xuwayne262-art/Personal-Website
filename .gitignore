@@ -4,7 +4,7 @@ node_modules
 !.env.example
 *.tsbuildinfo
 next-env.d.ts
-tools/models/desk-raw.glb
+tools/models/*-raw.glb
 .vercel
 .DS_Store
 test-results

@@ -1,5 +1,15 @@
 import * as THREE from "three";
 
+/** Vertex alpha says how much sky a corner sees: no sky, no reflection. */
+function open(m: THREE.MeshPhysicalMaterial) {
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <aomap_fragment>", `#include <aomap_fragment>
+    float sky = smoothstep( 0.18, 0.75, vColor.a ); reflectedLight.indirectSpecular *= sky;
+    #ifdef USE_CLEARCOAT
+      clearcoatSpecularIndirect *= sky;
+    #endif`); };
+  return m;
+}
+
 /** A white photo studio: a big overhead softbox, two side cards, and black flags so metal and glass have something to describe. */
 export function studio(gl: THREE.WebGLRenderer) {
   const s = new THREE.Scene(), geo: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
@@ -56,11 +66,28 @@ export function screenMaterial(gain: { value: number }) {
   return m;
 }
 
+/** Woven acoustic mesh: fine perforations laid over the black openings. */
+function grille(m: THREE.MeshPhysicalMaterial) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <color_fragment>",
+      `#include <color_fragment>
+      vec2 g=vec2(vP.x+vP.z*.6,vP.y)*GRID; g.x+=mod(floor(g.y),2.)*.5; float d=length(fract(g)-.5), w=fwidth(g.y);
+      diffuseColor.rgb*=mix(.55,mix(.18,1.7,smoothstep(.24,.24+max(w,.08),d)),clamp(1.6-w*2.2,0.,1.));`.replace("GRID", "vec2(34.)"));
+  };
+  return m;
+}
+
 export function materials() {
   const P = (o: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial(o);
   return {
     alu: P({ color: "#d3d5d8", metalness: 1, roughness: 0.3 }),
     aluDark: P({ color: "#3a3b3f", metalness: 1, roughness: 0.34 }),
+    aluSpace: P({ color: "#4b4c51", metalness: 1, roughness: 0.31 }),
+    chamfer: P({ color: "#d9dadd", metalness: 1, roughness: 0.12 }),
+    bandDark: P({ color: "#2c2d30", metalness: 0.2, roughness: 0.55 }),
+    iris: P({ color: "#10152a", roughness: 0.08, clearcoat: 1, envMapIntensity: 1.6 }),
+    mesh: grille(P({ color: "#141416", roughness: 0.55 })),
     glass: P({ color: "#040405", roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.8 }),
     lens: P({ color: "#07090f", roughness: 0.03, clearcoat: 1, envMapIntensity: 1.2 }),
     black: P({ color: "#0b0b0c", roughness: 0.6 }),
@@ -70,6 +97,12 @@ export function materials() {
     steel: P({ color: "#dcdde0", metalness: 1, roughness: 0.16 }),
     band: P({ color: "#a9abb0", metalness: 0.4, roughness: 0.5 }),
     gold: P({ color: "#d9b36a", metalness: 1, roughness: 0.25 }),
+    // the brick-built car carries its colours, and the light reaching each corner, in its vertices
+    // (colour) and how open it is (alpha), so shine fades in the joints as daylight does
+    brick: open(P({ vertexColors: true, roughness: 0.24, clearcoat: 0.18, clearcoatRoughness: 0.08, specularIntensity: 0.7, envMapIntensity: 1.3, side: THREE.DoubleSide })),
+    rubber: open(P({ vertexColors: true, roughness: 0.62, specularIntensity: 0.6, envMapIntensity: 1, side: THREE.DoubleSide })),
+    chrome: open(P({ vertexColors: true, metalness: 0.9, roughness: 0.22, envMapIntensity: 1.35, side: THREE.DoubleSide })),
+    clear: P({ color: 0x4a4a4c, vertexColors: true, roughness: 0.04, transparent: true, opacity: 0.68, envMapIntensity: 1.2, side: THREE.DoubleSide, depthWrite: false }),
     led: P({ color: "#e9e9e9", roughness: 0.4, emissive: "#5dff8f", emissiveIntensity: 0 }),
   } as Record<string, THREE.MeshPhysicalMaterial>;
 }

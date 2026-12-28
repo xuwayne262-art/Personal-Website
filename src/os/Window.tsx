@@ -17,7 +17,7 @@ import { feedback } from "@/lib/sound";
 interface Pose { cx: number; cy: number; s: number; w: number; h: number; r: number; icon: number; o: number }
 const KEYS = ["cx", "cy", "s", "w", "h", "r", "icon", "o"] as const;
 const SPRING = { type: "spring" as const, stiffness: 330, damping: 33, mass: 1 };
-const OPEN = { type: "spring" as const, stiffness: 250, damping: 28.5, mass: 1 };
+const OPEN = { type: "spring" as const, stiffness: 235, damping: 24.5, mass: 1 };
 
 /** The gesture bar drives the front window directly; this lets it reach the pose. */
 export const poses = new Map<string, { mv: Record<(typeof KEYS)[number], MotionValue<number>> }>();

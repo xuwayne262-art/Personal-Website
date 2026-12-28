@@ -19,12 +19,12 @@ export default function Stocks({ params, host }: AppProps) {
           <li key={c.symbol}><button aria-current={c.symbol === symbol && !narrow} onClick={() => { select(c.symbol); setOpen(true); }}><span><b>{c.symbol.replace(".KS", "")}</b><small>{t(c.name, c.zh)}</small></span>{q ? <span className="wl-r"><b>{money(q.price, c.currency)}</b><em data-up={q.change >= 0}>{signed(q.pct)}%</em></span> : <span className="wl-r"><small>{c.exchange}</small></span>}</button></li>); })}</ul>
           <p className="fine">{status === "live" ? t("Prices may be delayed. Not investment advice.", "行情可能有延迟，不构成投资建议。") : status === "none" ? t("Charts come from TradingView and are delayed. Not investment advice.", "图表由 TradingView 提供，数据有延迟，不构成投资建议。") : t("Not investment advice.", "不构成投资建议。")}</p></div>
       </aside>
-      <main className="detail" inert={(narrow && !open) || undefined}><Detail symbol={symbol} back={narrow ? () => setOpen(false) : undefined} /></main>
+      <main className="detail" inert={(narrow && !open) || undefined}><Detail symbol={symbol} glass={host === "space"} back={narrow ? () => setOpen(false) : undefined} /></main>
     </div>
   );
 }
 
-function Detail({ symbol, back }: { symbol: string; back?: () => void }) {
+function Detail({ symbol, glass, back }: { symbol: string; glass: boolean; back?: () => void }) {
   const m = useMarket(), c = company(symbol), q = m.quotes[symbol], t = useT(), st = useStatusText(symbol), dark = usePrefs((s) => s.theme === "dark"), key = `${symbol}:${m.range}`, ch = m.chart[key], { need } = m;
   useEffect(() => { if (m.charts) need(symbol, m.range); }, [symbol, m.range, m.charts, need]);
   const line = ch && ch !== "loading" && "points" in ch ? ch : null, base = m.range === "1D" ? q?.prev : line?.points[0]?.v, last = q?.price ?? line?.points.at(-1)?.v, chg = base && last ? last - base : (q?.change ?? 0), pct = base ? (chg / base) * 100 : (q?.pct ?? 0);
@@ -39,7 +39,7 @@ function Detail({ symbol, back }: { symbol: string; back?: () => void }) {
         {m.charts ? <>
           <div className="seg" role="tablist" aria-label={t("Time range", "时间范围")}>{RANGES.map((r) => <button key={r} role="tab" aria-selected={r === m.range} onClick={() => m.setRange(r)}>{r === "ALL" ? t("ALL", "全部") : r}</button>)}</div>
           <div className="st-c">{line ? <Line key={key} data={line} up={chg >= 0} base={m.range === "1D" ? base : undefined} currency={c.currency} label={`${c.name} ${m.range}: ${signed(pct)}%`} /> : ch === "loading" || !ch ? <div className="tv-wait" /> : <div className="empty"><b>{(ch as { error: string }).error === "busy" ? t("The data provider is busy", "数据源繁忙") : t("No chart for this range", "该时间范围暂无图表")}</b><span>{(ch as { error: string }).error === "busy" ? t("It will try again in a minute.", "一分钟后会自动重试。") : t("The current data plan does not include it.", "当前数据方案未包含。")}</span></div>}</div>
-        </> : m.status === "none" && tvHas(symbol) ? <div className="st-tv"><TradingView symbol={symbol} dark={dark} /></div>
+        </> : m.status === "none" && tvHas(symbol) ? <div className="st-tv"><TradingView symbol={symbol} dark={dark || glass} /></div>
           : m.status === "loading" ? <div className="st-c"><div className="tv-wait" /></div>
           : <NoFeed symbol={symbol} why={!tvHas(symbol) && m.status === "none" ? t("The free chart feed does not carry Korean listings.", "免费图表数据不包含韩国上市股票。") : undefined} />}
         {q && <dl className="stats">{[cell(t("Open", "开盘"), f(q.open)), cell(t("High", "最高"), f(q.high)), cell(t("Low", "最低"), f(q.low)), cell(t("Prev close", "昨收"), f(q.prev)), cell(t("Volume", "成交量"), q.volume ? short(q.volume) : undefined), cell(t("Market cap", "市值"), q.cap ? `${short(q.cap)} ${c.currency}` : undefined)]}</dl>}

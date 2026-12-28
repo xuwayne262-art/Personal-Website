@@ -7,7 +7,7 @@ const run = async (job) => {
   const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(process.env.DPR ?? 1), hasTouch: touch, isMobile: touch, reducedMotion: mode.includes("m") ? "no-preference" : "reduce", locale: mode.includes("z") ? "zh-CN" : "en-US", timezoneId: "America/Los_Angeles" });
   const p = await c.newPage(), log = [];
   if (process.env.PREFS) await p.addInitScript((x) => localStorage.setItem("wx-prefs", JSON.stringify({ state: JSON.parse(x), version: 1 })), process.env.PREFS);
-  p.on("console", (m) => ["error", "warning"].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && log.push(`${m.type()}: ${m.text().slice(0, 260)}`)); p.on("pageerror", (e) => log.push("PAGE ERROR " + String(e).slice(0, 400)));
+  p.on("console", (m) => ["error", "warning"].includes(m.type()) && !/GPU stall|GL Driver|tradingview-widget.com|THREE.Clock|KHR_parallel/.test(m.text()) && log.push(`${m.type()}: ${m.text().slice(0, 260)}`)); p.on("pageerror", (e) => log.push("PAGE ERROR " + String(e).slice(0, 400)));
   await p.goto(base + path, { waitUntil: "commit" }); await p.waitForSelector('.stage[data-ready="true"]', { timeout: 15000 }).catch(() => log.push("never ready"));
   await p.waitForTimeout(1500);
   for (const s of (rest.join("|") || "").split(";;").filter(Boolean)) {

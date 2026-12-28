@@ -80,8 +80,8 @@ def lathe(name, prof, mat, seg=48, at=(0, 0, 0), axis="y", radial=None, smooth=3
     F.append(tuple(range(seg))); F.append(tuple(range((len(prof) - 1) * seg, len(prof) * seg)))
     return mesh(name, V, F, mat, smooth)
 
-MATS = {"alu": (.8, 1, .3), "aluDark": (.05, 1, .3), "glass": (.004, 0, .05), "black": (.01, 0, .5), "white": (.86, 0, .12),
-        "silicone": (.82, 0, .5), "matte": (.86, 0, .5), "steel": (.7, 1, .15), "gold": (.8, 1, .2), "led": (1, 0, .4), "lens": (.01, 0, .03), "screen": (0, 0, .1), "band": (.55, 0, .45)}
+MATS = {"alu": (.8, 1, .3), "aluDark": (.05, 1, .3), "aluSpace": (.06, 1, .3), "chamfer": (.7, 1, .15), "bandDark": (.05, 0, .5), "iris": (.02, .2, .1), "glass": (.004, 0, .05), "black": (.01, 0, .5), "white": (.86, 0, .12),
+        "silicone": (.82, 0, .5), "matte": (.86, 0, .5), "steel": (.7, 1, .15), "gold": (.8, 1, .2), "led": (1, 0, .4), "lens": (.01, 0, .03), "mesh": (.012, 0, .55), "screen": (0, 0, .1), "band": (.55, 0, .45)}
 def material(n):
     m = bpy.data.materials.get(n)
     if m: return m
@@ -118,23 +118,31 @@ def holes(prefix, n, pitch, r, at, axis, along):
 
 # ---------------------------------------------------------------- devices
 def ipad():
+    """13-inch iPad Pro: a flat slab, a polished diamond-cut chamfer, then glass sitting just proud of it."""
     W, H, D = 28.16, 21.55, .51
-    parts = [loft("b", W, H, 1.78, edge(D, .045, 4, .06), "alu", 18)]
     z = D / 2
-    # chamfered shoulder where the enclosure meets the glass
-    glass = loft("ipad_glass", W - .13, H - .13, 1.72, [(0, z - .02), (0, z + .012), (.006, z + .02), (.02, z + .026)], "glass", 18)
+    parts = [loft("b", W, H, 1.78, [(.07, -z), (.03, -z + .012), (.008, -z + .034), (0, -z + .07), (0, z - .062), (.004, z - .056)], "aluSpace", 22, 30)]
+    # the bright line you see round the edge of the real thing
+    parts += [loft("ch", W - .008, H - .008, 1.776, [(0, z - .056), (.052, z - .004), (.06, z)], "chamfer", 22, 20)]
+    parts += [loft("gk", W - .128, H - .128, 1.716, [(0, z - .03), (0, z + .001)], "black", 22, 30)]
+    loft("ipad_glass", W - .15, H - .15, 1.71, [(0, z - .02), (0, z + .012), (.006, z + .021), (.02, z + .026)], "glass", 22)
     loft("ipad_screen", 26.48, 19.86, .96, [(0, z + .0268), (0, z + .0274)], "screen", 18, 0)
-    parts += [pill("p0", 1.35, .26, .035, "alu", (-11.1, H / 2, -.02), "y"), pill("p1", 1.35, .26, .035, "alu", (-9.35, H / 2, -.02), "y")]
-    parts += [pill("p2", 1.5, .26, .035, "alu", (0, 0, 0), "z")]
-    pb = parts[-1]; pb.data.transform(Matrix.Translation((-W / 2, 8.75, -.02)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Rotation(-math.pi / 2, 4, "Y"))
+    top = lambda name, l, x, mat="aluSpace", t=.25, h=.03: pill(name, l, t, h, mat, (x, H / 2, -.02), "y")
+    for i, (l, x) in enumerate(((1.35, -11.1), (1.35, -9.35))): parts += [top(f"pg{i}", l + .05, x, "black", .3, .002), top(f"p{i}", l, x)]
+    for i, (l, m, t, h) in enumerate(((1.55, "black", .3, .002), (1.5, "aluSpace", .25, .03))):
+        o = pill(f"q{i}", l, t, h, m, (0, 0, 0), "z"); o.data.transform(Matrix.Translation((-W / 2, 8.75, -.02)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Rotation(-math.pi / 2, 4, "Y")); parts += [o]
     parts += [loft("mag", 5.6, .17, .08, [(0, -.004), (0, .0025)], "band", 6, 30, (0, H / 2, -.02), "y")]
-    parts += [loft("usb", .9, .3, .15, [(0, -.02), (0, .003), (.012, .003)], "black", 6, 30, (W / 2, 0, -.01), "x")]
+    # antenna breaks, let into both ends
+    for sx in (1, -1):
+        for sy in (1, -1): parts += [loft(f"an{sx}{sy}", .06, .372, .01, [(0, -.004), (0, .0015)], "bandDark", 3, 30, (sx * (W / 2 - 2.6), sy * H / 2, -.004), "y" if sy > 0 else "-y")]
+    parts += [loft("usb", .92, .31, .155, [(0, -.02), (0, .003), (.012, .003)], "black", 8, 30, (W / 2, 0, -.01), "x")]
     parts[-1].data.transform(Matrix.Translation((W / 2, 0, -.01)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Translation((-W / 2, 0, .01)))
     for sx, ax in ((1, "x"), (-1, "-x")):
         for y in (7.2, -7.2): parts += holes("h", 9, .24, .062, (sx * W / 2, y, -.01), ax, 1)
-    cam = [lathe("c0", [(.16, 0), (.16, .001), (.12, .0016)], "lens", 28, (0, H / 2 - .47, z + .026), "z"),
-           lathe("c1", [(.055, 0), (.055, .003), (.02, .004)], "glass", 20, (0, H / 2 - .47, z + .026), "z")]
-    join("ipad_body", parts + cam)
+    y = H / 2 - .47; g = z + .026
+    parts += [lathe("c0", [(.17, 0), (.17, .0012), (.13, .0018)], "lens", 32, (0, y, g), "z"), lathe("c1", [(.06, 0), (.06, .003), (.02, .0045)], "iris", 24, (0, y, g), "z"),
+              lathe("s0", [(.05, 0), (.05, .001)], "lens", 20, (-1.15, y, g), "z"), lathe("s1", [(.05, 0), (.05, .001)], "lens", 20, (1.15, y, g), "z")]
+    join("ipad_body", parts)
 
 def ipad_stand():
     """One folded sheet of aluminium: foot, bend, back plate, and a lip that holds the iPad."""
@@ -265,7 +273,7 @@ def shell(X, Y, Z, t=0.0):
     q = ((dx * dx + dy * dy) / (R * R)) ** (n / 2) + (dz / Rz) ** n
     return (q ** (1 / n) - 1) * 1.0
 SEAM = .74
-BUD = 1.3
+BUD = 1.52
 def ell(X, Y, Z, c, r):
     k = np.sqrt(((X - c[0]) / r[0]) ** 2 + ((Y - c[1]) / r[1]) ** 2 + ((Z - c[2]) / r[2]) ** 2); return (k - 1) * min(r)
 def cap(X, Y, Z, a, b, r):
@@ -273,17 +281,29 @@ def cap(X, Y, Z, a, b, r):
     t = np.clip(((X - a[0]) * d[0] + (Y - a[1]) * d[1] + (Z - a[2]) * d[2]) / L, 0, 1)
     return np.sqrt((X - a[0] - t * d[0]) ** 2 + (Y - a[1] - t * d[1]) ** 2 + (Z - a[2] - t * d[2]) ** 2) - r
 
-def bud_field(X, Y, Z, s, grow=0.0):
+def cone(X, Y, Z, a, b, r1, r2):
+    """Two spheres and everything between them: the egg that the head and nozzle are blown from."""
+    a, b = np.array(a, float), np.array(b, float); d = b - a; L = math.sqrt(d @ d); u = d / L
+    px, py, pz = X - a[0], Y - a[1], Z - a[2]; t = px * u[0] + py * u[1] + pz * u[2]
+    q = np.sqrt(np.maximum(px * px + py * py + pz * pz - t * t, 0)); sn = (r1 - r2) / L; cs = math.sqrt(1 - sn * sn)
+    k = np.clip((t - q * sn / cs) / L, 0, 1)
+    return (np.sqrt(q * q + (t - k * L) ** 2) - (r1 + (r2 - r1) * k))
+STEM_N = np.array([.3, 0, .954])  # the way the pinch flat faces
+def bud_field(X, Y, Z, s, grow=0.0, detail=False):
     """s=+1 right-hand bud; the ear tip points toward -s in x. Origin at the head's centre."""
     x = X * s
-    head = ell(x, Y, Z, (.02, .02, -.02), (.80, .80, .88))
-    nose = cap(x, Y, Z, (-.2, .08, .05), (-.78, .2, .12), .42)
-    f = smin(head, nose, .28)
-    stem = cap(x, Y, Z, (.42, -.1, .36), (.46, -2.04, .42), .33)
-    # the stem is flattened where fingers pinch it
-    stem = smax(stem, (x - .46) * .92 + (Z - .4) * .38 - .245, .1)
-    f = smin(f, stem, .34)
+    head = cone(x, Y, Z, (.06, .02, -.03), (-.66, .17, .1), .79, .47)
+    head = smin(head, ell(x, Y, Z, (.12, -.1, .12), (.68, .72, .72)), .2)
+    stem = cap(x, Y, Z, (.36, -.1, .33), (.45, -2.3, .4), .305)
+    stem = smax(stem, (x - .45) * STEM_N[0] + (Z - .4) * STEM_N[2] - .262, .09)
+    f = smin(head, stem, .42)
+    if detail:
+        f = smax(f, -(Y + 2.2), .05)
+        # force sensor: a shallow pressed pill in the flat, the same white as the rest
+        c = np.array([.43, 0, .385]) + STEM_N * .34; f = smax(f, -cap(x, Y, Z, (c[0], -1.08, c[2]), (c[0] + .012, -1.72, c[2] + .01), .115), .03)
     return f - grow
+# acoustic openings, each a capsule laid across the shell: the long outer vent, a small rear one, and the inner sensor window
+VENTS = [((.33, .66, .42), (.6, .12, .6), .15), ((.12, .72, -.42), (.36, .58, -.5), .085), ((-.3, -.5, .52), (-.18, -.62, .5), .1)]
 
 def airpods():
     h = .03
@@ -310,33 +330,39 @@ def airpods():
     b.name = "lid_hinge"; b.data.name = "lid_hinge"; OUT["lid_hinge"] = OUT.pop("h1")
     lathe("case_led", [(.055, -.02), (.055, .004), (.03, .008)], "led", 20, (0, .1, 1.09), "z")
     loft("case_port", .95, .34, .17, [(0, -.02), (0, .012)], "black", 6, 30, (0, -2.36, 0), "-y")
-    h = .022
-    ax, (X, Y, Z) = grid((-1.6, -2.6, -1.15), (1.6, 1.1, 1.2), h)
+    h = .02
+    ax, (X, Y, Z) = grid((-1.5, -2.35, -1.05), (1.5, 1.05, 1.15), h)
     for s, n in ((-1, "l"), (1, "r")):
-        f = bud_field(X, Y, Z, s); iso(f"bud_{n}", smax(f, -(Y + 2.18), .03), ax, h, "white", 13000)
-        x = X * s
-        # dark acoustic vents, laid into the shell; each on its own fine grid so the outline stays clean
+        iso(f"bud_{n}", bud_field(X, Y, Z, s, 0, True), ax, h, "white", 20000)
         parts = []
-        for i, (c, r, d) in enumerate((((.55, .42, .5), (.36, .2, .42), None), ((.2, .74, -.35), (.13, .3, .24), None), ((.42, -1.2, .79), (.13, .38, .16), 1))):
-            fine = .0095; mid = (s * c[0], c[1], c[2])
-            ax2, (U, V, W) = grid(tuple(q - e - .05 for q, e in zip(mid, r)), tuple(q + e + .05 for q, e in zip(mid, r)), fine)
-            cut = cap(U * s, V, W, (.42, -.95, .78), (.44, -1.45, .8), .1) if d else ell(U * s, V, W, c, r)
-            parts.append(iso(f"v{i}{n}", smax(bud_field(U, V, W, s) - .006, cut, .012), ax2, fine, "black", 2600))
+        for i, (p, q, r) in enumerate(VENTS):
+            fine = .0075; lo, hi = np.minimum(p, q) - r - .06, np.maximum(p, q) + r + .06
+            if s < 0: lo[0], hi[0] = -hi[0], -lo[0]
+            ax2, (U, V, W) = grid(tuple(lo), tuple(hi), fine)
+            parts.append(iso(f"v{i}{n}", smax(np.abs(bud_field(U, V, W, s)) - .005, cap(U * s, V, W, p, q, r), .003), ax2, fine, "mesh", 5200))
         for i in range(3): OUT.pop(f"v{i}{n}", None)
         join(f"vent_{n}", parts)
-        foot = lathe(f"foot_{n}", [(.15, -2.235), (.225, -2.226), (.255, -2.195), (.26, -2.14)], "steel", 32, (s * .455, 0, .415))
-        # silicone tip: a soft oval mushroom with an open nozzle
-        prof = [(.17, .16), (.2, .3), (.24, .4), (.33, .44), (.44, .36), (.52, .18), (.56, -.02), (.555, -.12), (.52, -.14), (.44, -.02), (.3, -.05)]
+        # the hairline where the two halves of the shell meet
+        fine = .011; ax2, (U, V, W) = grid((-1.0, -1.0, -1.0), (1.0, .95, 1.0), fine); x = U * s
+        plane = np.abs((x + .33) * .93 - (V - .1) * .24 - (W - .05) * .2) - .0065
+        iso(f"seam_{n}", smax(np.abs(bud_field(U, V, W, s) + .002) - .008, plane, .002), ax2, fine, "band", 2600)
+        # charging contact: a polished band wrapped round the end of the stem, with the microphone mesh inside it
+        fine = .0125; ax2, (U, V, W) = grid((min(s * .1, s * .82), -2.26, .02), (max(s * .1, s * .82), -1.95, .78), fine)
+        g = bud_field(U, V, W, s, .004); g = smax(g, -(V + 2.206), .045)
+        iso(f"foot_{n}", smax(g, np.abs(V + 2.13) - .085, .008), ax2, fine, "steel", 2600)
+        m = lathe(f"mic_{n}", [(.17, 0), (.165, .012), (.01, .014)], "mesh", 32, axis="y"); m.data.transform(Matrix.Translation((s * .445, -2.206, .37)) @ Matrix.Diagonal((1.1, -1, .8, 1)))
+        # silicone tip: a soft dome that rolls into a thin skirt, with the nozzle and its grille inside
+        prof = [(.185, -.02), (.19, .16), (.2, .32), (.225, .4), (.275, .435), (.35, .405), (.44, .3), (.515, .14), (.565, -.05), (.585, -.22), (.575, -.31), (.55, -.325), (.525, -.28), (.5, -.12), (.42, .06), (.3, .1)]
         pr = []
         for k in range(len(prof) - 1):
             q = [np.array(prof[min(max(j, 0), len(prof) - 1)]) for j in (k - 1, k, k + 1, k + 2)]
             for u in (0, .25, .5, .75): pr.append(tuple(.5 * (2 * q[1] + (q[2] - q[0]) * u + (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3]) * u * u + (3 * q[1] - q[0] - 3 * q[2] + q[3]) * u ** 3)))
         pr.append(prof[-1])
-        t = lathe(f"tip_{n}", pr, "silicone", 64, axis="z", smooth=80)
-        d = Vector((-s * .96, .2, .12)).normalized()
-        M = Matrix.Translation(Vector((-s * .93, .235, .14))) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((1.0, .86, 1, 1))
+        t = lathe(f"tip_{n}", pr, "silicone", 72, axis="z", smooth=80)
+        d = Vector((-s * .95, .24, .17)).normalized()
+        M = Matrix.Translation(Vector((-s * .96, .245, .155))) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((1.0, .88, 1, 1))
         t.data.transform(M)
-        m = lathe(f"mesh_{n}", [(.17, .0), (.16, .02)], "black", 24, axis="z"); m.data.transform(M @ Matrix.Translation((0, 0, .15)))
+        m = lathe(f"mesh_{n}", [(.2, .23), (.19, .275), (.01, .285)], "mesh", 32, axis="z"); m.data.transform(M)
 
 # ---------------------------------------------------------------- bake + export
 def reset():
@@ -392,7 +418,10 @@ def place(L, rest):
             dev = base @ T((0, 2.36, 0))
             for k in OUT:
                 if k.startswith(("case_", "lid_")): M[k] = dev
-        elif n == "pencil": M["pencil"] = base @ T((0, .39, 0)) @ R(180, "X") if False else base @ T((0, .39, 0))
+        elif n == "pencil": M["pencil"] = base @ T((0, .39, 0))
+        elif n == "car":
+            for k in OUT:
+                if k.startswith("car_"): M[k] = base @ R(-90, "X")  # the importer stands it on its nose
     return M
 
 def export():
@@ -412,6 +441,9 @@ def export():
 DESK = {"wide": (110, 72, 2.0), "tall": (76, 84, 6), "phone": (40, 44, 3), "land": (64, 40, 2)}
 def shadows(which):
     rest, _ = build_all(); L = json.load(open(os.path.join(ROOT, "src/scene/layouts.json")))[which]
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "tools/models/car-raw.glb"))
+    for o in list(bpy.context.selected_objects):
+        if o.type == "MESH": o.parent = None; OUT[o.name] = o
     M = place(L, rest)
     for o in list(bpy.context.scene.objects):
         if o.name not in M: bpy.data.objects.remove(o); continue

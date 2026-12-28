@@ -15,7 +15,7 @@ export const useStage = create<{ stage: Stage | null; update: () => void }>((set
 }));
 
 /** Time in the AirPods sequence: 0 = case closed, 1 = connected. Runs either way, at any speed. */
-export const pods = { t: 0, dir: 0 as -1 | 0 | 1, speed: 1, seconds: 4.4 };
+export const pods = { t: 0, dir: 0 as -1 | 0 | 1, speed: 1, seconds: 5.2 };
 export const usePods = create<{ state: "idle" | "playing" | "connected" | "returning"; set: (s: "idle" | "playing" | "connected" | "returning") => void }>((set) => ({ state: "idle", set: (state) => set({ state }) }));
 export const wake = { fn: () => {} };
 /** Imperative per-frame registry: DOM nodes that ride on a physical screen. */

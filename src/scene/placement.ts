@@ -6,7 +6,7 @@ import anchors from "./anchors.json";
 export type LayoutName = keyof typeof layouts;
 export type DeviceName = "ipad" | "iphone" | "monitor";
 interface Spot { pos: number[]; yaw: number; tilt: number; roll: number; scale: number; portrait?: boolean; stand?: boolean }
-export const layoutOf = (n: LayoutName) => layouts[n] as unknown as Partial<Record<"ipad" | "iphone" | "airpods" | "monitor" | "pencil", Spot>>;
+export const layoutOf = (n: LayoutName) => layouts[n] as unknown as Partial<Record<"ipad" | "iphone" | "airpods" | "monitor" | "pencil" | "car", Spot>>;
 
 const rad = Math.PI / 180;
 const T = (x: number, y: number, z: number) => new Matrix4().makeTranslation(x, y, z);
@@ -15,7 +15,7 @@ const Ry = (d: number) => new Matrix4().makeRotationY(d * rad);
 const Rz = (d: number) => new Matrix4().makeRotationZ(d * rad);
 const mul = (...m: Matrix4[]) => m.reduce((a, b) => a.clone().multiply(b));
 
-export const BUD_X = 1.3, SEAM = 0.74, HINGE_Z = -1.05;
+export const BUD_X = 1.52, SEAM = 0.74, HINGE_Z = -1.05;
 
 export function place(name: LayoutName) {
   const L = layoutOf(name), out: Record<string, Matrix4> = {};
@@ -32,6 +32,7 @@ export function place(name: LayoutName) {
       else out.iphone = mul(base, T(0, 0.72, 0), Rx(-90 + 1.9));
     } else if (n === "monitor") { out.monitor = mul(base, T(0, 7.9, -0.9), Rx(-c.tilt)); out.monitor_stand = base; }
     else if (n === "airpods") out.airpods = mul(base, T(0, 2.36, 0));
+    else if (n === "car") out.car = base;
     else if (n === "pencil") out.pencil = mul(base, T(0, 0.39, 0));
   }
   return out;
