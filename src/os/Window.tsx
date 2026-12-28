@@ -118,16 +118,16 @@ export const AppWindow = memo(function AppWindow({ win, index, count }: { win: W
   const startSize = (e: React.PointerEvent) => {
     e.preventDefault(); e.stopPropagation(); use.getState().raise(win.id); const p0 = local(d, e.clientX, e.clientY), r0 = { ...rect }; let r = r0;
     const mm = (m: PointerEvent) => { const p = local(d, m.clientX, m.clientY), w = Math.min(DW - r0.x, Math.max(360, r0.w + p.x - p0.x)), h = Math.min(DH - r0.y, Math.max(320, r0.h + p.y - p0.y)); if (w > DW - 24 && h > DH - 24 && r0.x < 40) { use.getState().setMode(win.id, "full"); return; } r = { ...r0, w, h, y: Math.max(26, r0.y) }; use.getState().setMode(win.id, "float", r); };
-    const up = () => { removeEventListener("pointermove", mm); removeEventListener("pointerup", up); }; addEventListener("pointermove", mm); addEventListener("pointerup", up);
+    const up = () => { removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); }; addEventListener("pointermove", mm); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
   // ---- a card in the switcher: tap to open, flick up to quit, drag to browse
   const card = (e: React.PointerEvent) => {
     e.preventDefault(); const p0 = local(d, e.clientX, e.clientY), s0 = d.scroll.get(), c0 = mv.cy.get(), t0 = performance.now(); let axis = "", last = p0;
     d.scroll.stop();
     const mm = (m: PointerEvent) => { const p = local(d, m.clientX, m.clientY), dx = p.x - p0.x, dy = p.y - p0.y; last = p; if (!axis && Math.hypot(dx, dy) > 6) axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; if (axis === "x") d.scroll.set(s0 + dx); if (axis === "y") { mv.cy.stop(); mv.cy.set(c0 + Math.min(dy, dy * 0.2)); } };
-    const up = () => {
+    const up = (m: PointerEvent) => {
       removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); const dx = last.x - p0.x, dy = last.y - p0.y, v = dy / (performance.now() - t0);
-      if (!axis) { use.getState().open(win.id); return; }
+      if (m.type === "pointercancel") { animate(mv.cy, c0, SPRING); return; } if (!axis) { use.getState().open(win.id); return; }
       if (axis === "y") { if (dy < -DH * 0.18 || v < -0.6) { animate(mv.cy, -DH * 0.6, SPRING); setTimeout(() => { use.getState().close(win.id); if (!Object.keys(use.getState().wins).length) use.getState().home(); }, 180); } else animate(mv.cy, c0, SPRING); }
       else { const step = kind === "iphone" ? DW * 0.72 : DW * 0.54, vx = dx / (performance.now() - t0), i = Math.round((d.scroll.get() + vx * 160) / step); animate(d.scroll, Math.max(0, Math.min(count - 1, i)) * step, SPRING); }
     };

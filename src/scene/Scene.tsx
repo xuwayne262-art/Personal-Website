@@ -16,6 +16,7 @@ import { ROCKET_STAGES, flight, launch, makeRocket, onFlight, rocketView, useFli
 import { SoftFocus } from "./softFocus";
 import { asset } from "@/lib/asset";
 
+const cap = { dpr: 2 }; // the sharpness this machine can keep up with; survives a re-render of <Canvas>
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a), 0, 1);
 const inOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -30,7 +31,7 @@ type Hit = keyof typeof LABEL;
 export default function Scene() {
   const quality = usePrefs((s) => s.quality), focus = useUI((s) => s.focus), stage = useStage((s) => s.stage);
   const low = quality === "low" || (quality === "auto" && typeof navigator !== "undefined" && (navigator.hardwareConcurrency ?? 4) <= 2);
-  const dpr = typeof window === "undefined" ? 1 : Math.min(devicePixelRatio || 1, low ? 1 : 2);
+  const dpr = typeof window === "undefined" ? 1 : Math.min(devicePixelRatio || 1, low ? 1 : 2, cap.dpr);
   const inDevice = focus === "ipad" || focus === "iphone";
   return (
     <Canvas className="scene" frameloop="demand" dpr={dpr} aria-hidden="true"
@@ -64,10 +65,24 @@ function World({ low }: { low: boolean }) {
 
   // studio light
   useEffect(() => { const rt = studio(gl); scene.environment = rt.texture; scene.environmentIntensity = 0.92; st.current.room = { day: rt.texture, dark: null }; wake.fn = () => invalidate(); onFlight(() => invalidate()); return () => { scene.environment = null; st.current.room?.dark?.dispose(); st.current.room = null; rt.dispose(); wake.fn = () => {}; }; }, [gl, scene, invalidate]);
+  // iOS takes the context away in the background. three.js uploads its own files again, but the studio light was painted on the lost GPU: paint it again.
+  useEffect(() => {
+    const c = gl.domElement; let late: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = () => { clearTimeout(late); if (!gl.getContext().isContextLost()) return; if (document.hidden) return; late = setTimeout(() => gl.getContext().isContextLost() && !document.hidden && useUI.getState().set({ webgl: false, ready: true }), 5000); };
+    const back = () => { clearTimeout(late); const s = st.current, rt = studio(gl); s.room = { day: rt.texture, dark: null }; scene.environment = rt.texture; s.night = s.night >= 0.5 ? 0.999 : 0.001; invalidate(); };
+    c.addEventListener("webglcontextlost", giveUp); c.addEventListener("webglcontextrestored", back); document.addEventListener("visibilitychange", giveUp);
+    return () => { clearTimeout(late); c.removeEventListener("webglcontextlost", giveUp); c.removeEventListener("webglcontextrestored", back); document.removeEventListener("visibilitychange", giveUp); };
+  }, [gl, scene, invalidate]);
 
   // geometry
+  const fetchRocket = useRef<(() => void) | null>(null);
   useEffect(() => {
     let live = true; const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+    // a phone's desk has no rocket on it, so a phone never downloads one
+    let asked = false; fetchRocket.current = () => {
+      if (asked) return; asked = true;
+      loader.load(asset("/models/rocket.glb"), (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); kit.stages = ["booster", "ship"].flatMap((n) => kit.g.rocket.getObjectByName(n) ?? []); const seen = new Set<THREE.Material>(); kit.g.rocket.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial; if (m?.isMeshPhysicalMaterial && !seen.has(m)) { seen.add(m); grounded(m, REACH.rocket, 0.8, o.parent!.name === "pad" && !Object.hasOwn(m, "customProgramCacheKey")); } }); invalidate(); }, undefined, () => { asked = false; });
+    };
     loader.load(asset("/models/desk.glb"), (gltf) => {
       if (!live) return;
       for (const node of [...gltf.scene.children]) {
@@ -92,11 +107,11 @@ function World({ low }: { low: boolean }) {
           kit.car.attach(car.scene, kit.mats);
           invalidate();
         }, undefined, () => {});
-        loader.load(asset("/models/rocket.glb"), (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); kit.stages = ["booster", "ship"].flatMap((n) => kit.g.rocket.getObjectByName(n) ?? []); const seen = new Set<THREE.Material>(); kit.g.rocket.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial; if (m?.isMeshPhysicalMaterial && !seen.has(m)) { seen.add(m); grounded(m, REACH.rocket, 0.8, o.parent!.name === "pad" && !Object.hasOwn(m, "customProgramCacheKey")); } }); invalidate(); }, undefined, () => {});
+        if (layoutOf(st.current.layout as LayoutName).rocket) fetchRocket.current?.();
         // compile the glass shader while nothing is moving, so the first panel opens without a hitch
         setTimeout(() => { if (!live || low) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMaterial()); m.position.set(0, -50, 0); gl.compileAsync(m, cam, scene).finally(() => { m.geometry.dispose(); }); }, 900);
       }));
-    }, undefined, () => useUI.getState().set({ webgl: false }));
+    }, undefined, () => live && useUI.getState().set({ webgl: false, ready: true }));
     return () => { live = false; kit.rocket?.dispose(); kit.car.dispose(); kit.pencil.dispose(); kit.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); Object.values(kit.mats).forEach((m) => m.dispose()); Object.values(kit.tex).flat().forEach((t) => t!.dispose()); };
   }, [kit, invalidate]);
 
@@ -104,7 +119,7 @@ function World({ low }: { low: boolean }) {
   useEffect(() => {
     const M = place(stage.layout);
     for (const [n, o] of Object.entries(kit.g)) { o.visible = !!M[n]; if (M[n]) { o.matrix.copy(M[n]); o.matrixWorldNeedsUpdate = true; } }
-    kit.car.reset(stage); kit.pencil.reset(stage);
+    kit.car.reset(stage); kit.pencil.reset(stage); if (st.current.loaded && M.rocket) fetchRocket.current?.();
     // where the lamp stands, which screens glow, and where the pencil lies
     const L = layoutOf(stage.layout), dirs = (["ipad", "iphone", "monitor"] as const).map((n) => { const c = L[n]; if (!c) return [0, 0, 1, 0]; const a = (c.yaw * Math.PI) / 180, flat = n === "iphone" && !c.stand, out = flat ? 0 : (n === "ipad" ? 9 : 6) * c.scale; return [c.pos[0] + Math.sin(a) * out, c.pos[2] + Math.cos(a) * out, (n === "ipad" ? 17 : n === "monitor" ? 12 : 8) * c.scale, n === "ipad" ? 0.2 : 0.13]; });
     glow.screens.value.forEach((v, i) => v.fromArray(dirs[i])); glow.heart.value.fromArray(lights.pool[stage.layout]);
@@ -244,7 +259,8 @@ function World({ low }: { low: boolean }) {
       else gl.render(scene, cam);
     }
     // ---- adapt resolution only if motion is genuinely slow
-    if (busy) { s.n++; s.slow = lerp(s.slow, raw, 0.12); if (s.n > 24 && s.slow > 0.034 && gl.getPixelRatio() > 1) { setDpr(Math.max(1, gl.getPixelRatio() - 0.5)); s.n = 0; } }
+    if (raw > 0.25) { s.n = 0; s.slow = 0; } // the first frame after a rest carries the whole rest in it
+    else if (busy) { s.n++; s.slow = lerp(s.slow, raw, 0.12); if (s.n > 24 && s.slow > 0.045 && gl.getPixelRatio() > 1) { cap.dpr = Math.max(1, gl.getPixelRatio() - 0.5); setDpr(cap.dpr); s.n = 0; } }
     if (busy && !document.hidden) invalidate();
   }, 1);
 

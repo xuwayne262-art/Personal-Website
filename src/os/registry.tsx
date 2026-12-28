@@ -6,7 +6,9 @@ import type { AppId } from "@/store/ui";
 
 export interface AppProps { params?: Record<string, string>; host: "ipad" | "iphone" | "space" }
 const code: (() => Promise<unknown>)[] = [];
-const lazy = (f: () => Promise<{ default: ComponentType<AppProps> }>) => (code.push(f), dynamic(f, { ssr: false, loading: () => <div className="app-loading" /> }));
+/** A file that is gone means a new version is out: load the page again, once. */
+const fetchApp = (f: () => Promise<{ default: ComponentType<AppProps> }>) => () => f().catch((e) => { try { const k = "wx-reload", last = Number(sessionStorage.getItem(k) ?? 0); if (navigator.onLine && Date.now() - last > 60e3) { sessionStorage.setItem(k, String(Date.now())); location.reload(); return new Promise<never>(() => {}); } } catch { /* storage blocked: show the message instead */ } throw e; });
+const lazy = (f: () => Promise<{ default: ComponentType<AppProps> }>) => (code.push(f), dynamic(fetchApp(f), { ssr: false, loading: () => <div className="app-loading" /> }));
 export const preload = () => code.forEach((f) => void f().catch(() => {}));
 
 export const apps: Record<AppId, { name: L; view: ComponentType<AppProps>; pop?: boolean; tint?: string }> = {

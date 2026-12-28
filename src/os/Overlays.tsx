@@ -72,7 +72,7 @@ export function Banner() {
 }
 
 export function Spotlight() {
-  const { use } = useDevice(), t = useT(), [q, setQ] = useState(""), notes = useNotes(), [sel, setSel] = useState(0);
+  const { use } = useDevice(), t = useT(), [q, setQ] = useState(""), { notes } = useNotes(), [sel, setSel] = useState(0);
   type R = { key: string; app: AppId; title: string; sub: string; p?: Record<string, string> };
   const res = useMemo<R[]>(() => {
     const s = q.trim().toLowerCase(), hit = (...x: string[]) => x.some((v) => v.toLowerCase().includes(s)), out: R[] = [];

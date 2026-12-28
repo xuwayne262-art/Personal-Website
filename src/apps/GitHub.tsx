@@ -10,7 +10,7 @@ import { asset } from "@/lib/asset";
 interface Repo { name: string; about: string | null; lang: string | null; url: string; pushed: string; stars: number }
 export default function GitHub() {
   const t = useT(), [d, set] = useState<{ login: string; since: string; repos: Repo[] } | null>(null), [bad, setBad] = useState(false);
-  useEffect(() => { fetch("/api/github").then((r) => { if (!r.ok) throw 0; return r.json(); }).then(set).catch(() => setBad(true)); }, []);
+  useEffect(() => { fetch("/api/github", { signal: AbortSignal.timeout(12000) }).then((r) => { if (!r.ok) throw 0; return r.json(); }).then(set).catch(() => setBad(true)); }, []);
   return (
     <div className="app gh"><Header title="GitHub" right={<a href={site.links.github} target="_blank" rel="noreferrer" aria-label={t("Open GitHub", "打开 GitHub")}><ExternalLink /></a>} /><div className="scroll"><div className="gh-in">
       <div className="gh-me"><Avatar /><div><h1>{site.person.name}</h1><a href={site.links.github} target="_blank" rel="noreferrer">@{site.github.user}</a></div></div>

@@ -84,7 +84,7 @@ function WithAI() {
       <h1>{t("I like working with AI.", "我喜欢和 AI 一起工作。")}</h1><p className="id-lead">{t.l(aiLead)}</p>
       <ol>{aiHabits.map((x) => <li key={x.h.en}><h2>{t.l(x.h)}</h2><p>{t.l(x.p)}</p></li>)}</ol>
       <h2 className="id-h">{t("What I asked for", "我提过的要求")}</h2>
-      <div className="group">{aiMade.filter((x) => !(phone && x.to === "pencil")).map((x) => <button key={x.to} className="row" onClick={() => { feedback(); useUI.getState().setFocus(x.to); }}><span>{t.l(x.ask)}</span><b>{t.l(x.go)}</b></button>)}</div>
+      <div className="group">{aiMade.filter((x) => !(phone && x.to !== "car")).map((x) => <button key={x.to} className="row" onClick={() => { feedback(); useUI.getState().setFocus(x.to); }}><span>{t.l(x.ask)}</span><b>{t.l(x.go)}</b></button>)}</div>
     </div></div>
   );
 }

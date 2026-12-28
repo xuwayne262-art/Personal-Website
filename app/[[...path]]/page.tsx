@@ -24,6 +24,7 @@ export default async function Page({ params }: P) {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
     <picture className="poster" aria-hidden="true"><source media="(max-height:499px)" srcSet={asset("/img/poster-land.webp")} /><source media="(max-width:599px)" srcSet={asset("/img/poster-phone.webp")} /><source media="(max-aspect-ratio:102/100)" srcSet={asset("/img/poster-tall.webp")} />{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/img/poster-wide.webp")} alt="" fetchPriority="high" /></picture>
     <Experience />
+    <div className="nojs late"><h1>{p.name}</h1><p>{site.intro.en.join(" ")}</p><p><a href={site.links.ucsdplans}>UCSDPlans</a> · <a href={site.links.github}>GitHub</a> · <a href={`mailto:${site.links.email}`}>{site.links.email}</a></p></div>
     <noscript><div className="nojs"><h1>{p.name}</h1><p>{site.intro.en.join(" ")}</p><p><a href={site.links.ucsdplans}>UCSDPlans</a> · <a href={site.links.github}>GitHub</a> · <a href={`mailto:${site.links.email}`}>{site.links.email}</a></p></div></noscript>
   </>;
 }

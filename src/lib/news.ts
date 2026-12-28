@@ -10,7 +10,7 @@ export const useNews = create<News>((set, get) => ({
   data: null, bad: false,
   load: (force) => {
     const d = get().data; if (busy || (!force && d && Date.now() - d.at < 15 * 60e3)) return; busy = true; set({ bad: false, ...(force ? { data: null } : {}) });
-    fetch("/api/news").then((r) => { if (!r.ok) throw 0; return r.json(); }).then((data: Data) => set({ data })).catch(() => set({ bad: true })).finally(() => { busy = false; });
+    fetch("/api/news", { signal: AbortSignal.timeout(12000) }).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((data: Data) => set({ data })).catch(() => set({ bad: true })).finally(() => { busy = false; });
   },
 }));
 /** The front page takes at most `each` stories from any one source, so no feed can fill it. */

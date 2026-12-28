@@ -24,7 +24,7 @@ export function measure(vw: number, vh: number, coarse: boolean): Stage {
   else { const r = framed("ipad", vw, vh, portrait), w = Math.max(r.w, 1024); ipad = { w, h: w / asp, fw: w, fh: w / asp }; }
   const P = SCREENS.iphone, pasp = P.w / P.h;
   let iphone;
-  if (phone) { const w = Math.max(vw, vh * pasp); iphone = { w, h: w / pasp, fw: vw, fh: vh }; }
+  if (phone) { const w = vw > vh ? 402 : Math.max(vw, vh * pasp); iphone = { w, h: w / pasp, fw: vw, fh: vh }; }
   else iphone = { w: 402, h: 402 / pasp, fw: 402, fh: 402 / pasp };
   const m = { w: 640, h: 640 * (SCREENS.monitor.h / SCREENS.monitor.w) };
   // close enough in shape: keep one layout from desk to hand and let perspective take up the slack, so nothing reflows on the way

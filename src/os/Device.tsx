@@ -80,7 +80,7 @@ export function Device({ kind, w, h }: { kind: OS["kind"]; w: number; h: number 
       };
       const up = (m: PointerEvent) => {
         removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); root.current?.removeAttribute("data-swipe"); const dx = last.x - p0.x, dy = last.y - p0.y, idle = performance.now() - tl > 90; if (idle) { vx = 0; vy = 0; }
-        if (!axis) { if (S.overlay) S.setOverlay(null); else if (id) S.home(); return; }
+        if (!axis && m.type === "pointercancel") return; if (!axis) { if (S.overlay) S.setOverlay(null); else if (id) S.home(); return; }
         if (axis === "x") {
           const go = full && m.type !== "pointercancel" ? (dx > 0 && L && (dx > w * 0.3 || vx > 0.35) ? L : dx < 0 && R && (-dx > w * 0.3 || vx < -0.35) ? R : null) : null;
           for (const [n, o] of side) if (n && n !== poses.get(`${kind}:${go}`)) n.park((go ? (dx > 0 ? 1 : -1) * off : 0) + w / 2 + o);

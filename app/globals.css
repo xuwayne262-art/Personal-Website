@@ -1,7 +1,7 @@
 :root{--paper:#f1f1f2;--ink:#1b1c1f;--sub:#6a6d75;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter Variable","PingFang SC","Noto Sans SC",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--spring:cubic-bezier(.3,1.25,.4,1);--ease:cubic-bezier(.3,.7,.2,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:var(--paper);-webkit-text-size-adjust:100%;height:100%}
-body{margin:0;font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;height:100%;font-size:15px;line-height:1.45}
+body{margin:0;font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;overscroll-behavior:none;height:100%;font-size:15px;line-height:1.45}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}a{color:inherit;text-decoration:none}
 h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}ul{list-style:none}img{display:block;max-width:100%}
 :focus-visible{outline:3px solid #3b8cff;outline-offset:2px}input:focus-visible,textarea:focus-visible{outline:none}
@@ -106,3 +106,6 @@ h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}ul{list-style:none}img{display:blo
 .stage[data-night] .hint{color:#b3b5be}.stage[data-night] :is(.car-tag,.rk-tag) :is(p,small,p span){color:#c9cbd3}.stage[data-night] .car-do button,.stage[data-night] .pc-wipe{background:rgba(255,255,255,.14)}.stage[data-night] .car-do button[aria-pressed=true],.stage[data-night] .rk-tag button{background:#f4f4f6;color:#17181b}.stage[data-night] .rk-tag[data-fly=true] button{background:rgba(255,255,255,.18);color:#fff}
 .work dt small{display:block;font-size:14px}.wk-say{max-width:60ch;margin-bottom:14px}#w-ai .wk-links{margin-top:14px}
 @media(max-width:700px){.lights{top:calc(12px + env(safe-area-inset-top));right:calc(146px + env(safe-area-inset-right))}.lights[data-solo]{right:calc(14px + env(safe-area-inset-right))}}
+
+.home{touch-action:none}
+.late{visibility:hidden;animation:late 0s 12s forwards}@keyframes late{to{visibility:visible}}.stage[data-ready=true]~.late{display:none}

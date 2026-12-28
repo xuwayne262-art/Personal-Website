@@ -13,7 +13,7 @@ export const useMarket = create<M>((set, get) => ({
   symbol: "NVDA", range: "1D", status: "loading", charts: false, quotes: {}, missing: [], chart: {}, at: 0, hold: 0,
   select: (symbol) => set({ symbol, hold: Date.now() }), setRange: (range) => set({ range }),
   refresh: async () => {
-    try { const r = await fetch("/api/market/quotes"); const j = await r.json(); set({ status: j.configured ? (Object.keys(j.quotes).length ? "live" : "error") : "none", charts: !!j.charts, quotes: j.quotes, missing: j.missing, at: Date.now() }); }
+    try { const r = await fetch("/api/market/quotes", { signal: AbortSignal.timeout(12000) }); const j = await r.json(); set({ status: j.configured ? (Object.keys(j.quotes).length ? "live" : "error") : "none", charts: !!j.charts, quotes: j.quotes, missing: j.missing, at: Date.now() }); }
     catch { set({ status: Object.keys(get().quotes).length ? "live" : "error" }); }
   },
   need: (s, r) => {

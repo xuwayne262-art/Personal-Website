@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Moon, Smartphone, Sun, Tablet } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { site } from "@/config/site";
 import { startMarket } from "@/lib/market";
 import { feedback } from "@/lib/sound";
@@ -24,6 +24,8 @@ import { Work } from "@/spatial/Work";
 import { asset } from "@/lib/asset";
 
 const Scene = dynamic(() => import("@/scene/Scene"), { ssr: false });
+const flat = () => useUI.getState().set({ webgl: false, ready: true });
+class Safe extends Component<{ children: ReactNode }, { bad: boolean }> { state = { bad: false }; static getDerivedStateFromError() { return { bad: true }; } componentDidCatch() { flat(); } render() { return this.state.bad ? null : this.props.children; } }
 const hasWebGL = () => { try { const c = document.createElement("canvas"), g = c.getContext("webgl2"); if (!g) return false; g.getExtension("WEBGL_lose_context")?.loseContext(); return true; } catch { return false; } };
 
 /** True while an app is open on the device in hand. */
@@ -33,13 +35,14 @@ export default function Experience() {
   const t = useT(), { focus, night, touched, work, ready, webgl, spatial, gadgets, banner } = useUI(), stage = useStage((s) => s.stage), pod = usePods((s) => s.state), lang = usePrefs((s) => s.lang), [on, setOn] = useState(false);
 
   useEffect(() => {
-    usePrefs.persist.rehydrate(); useStage.getState().update(); const up = () => useStage.getState().update(); addEventListener("resize", up); addEventListener("orientationchange", up);
+    usePrefs.persist?.rehydrate(); useStage.getState().update(); const up = () => useStage.getState().update(); addEventListener("resize", up); addEventListener("orientationchange", up);
     const gl = new URLSearchParams(location.search).get("webgl") !== "0" && hasWebGL(); useUI.getState().set({ webgl: gl, ...(gl ? {} : { ready: true }) });
     apply(location.pathname, location.search); const un = syncRoute(); startMarket(() => { return useUI.getState().gadgets.includes("market") || !!osStores.ipad.getState().wins.stocks?.shown || !!osStores.iphone.getState().wins.stocks?.shown; }); setOn(true);
     const vis = () => { if (!document.hidden) wake.fn(); }; document.addEventListener("visibilitychange", vis);
     const jump = (e: Event) => { const d = (e as CustomEvent).detail, k = useStage.getState().stage?.phone ? "iphone" : "ipad"; osStores[k].getState().open(d.app, d.params); useUI.getState().setFocus(k); }; addEventListener("wx-open", jump);
     return () => { un(); removeEventListener("resize", up); removeEventListener("orientationchange", up); document.removeEventListener("visibilitychange", vis); removeEventListener("wx-open", jump); };
   }, []);
+  useEffect(() => { if (!webgl || ready) return; const id = setTimeout(flat, 20000); return () => clearTimeout(id); }, [webgl, ready]);
   useEffect(() => { document.documentElement.lang = lang === "zh" ? "zh-CN" : "en"; }, [lang]);
 
   // fetch every app's code once the desk has settled, so the first tap on an icon opens the app and not a blank window
@@ -73,11 +76,11 @@ export default function Experience() {
 
   const go = (f: Focus) => useUI.getState().setFocus(f), leave = () => { useUI.setState({ gadgets: useUI.getState().gadgets.filter((g) => g !== "audio") }); disconnect(); }, clear = () => { useUI.setState({ gadgets: [] }); go("desk"); };
   const phone = !!stage?.phone, vw = stage?.vw ?? 0, vh = stage?.vh ?? 0, inDevice = focus === "ipad" || focus === "iphone", inApp = useFront(focus), settledFull = inDevice && !!stage?.full && (focus === "ipad" || phone);
-  const objects: [Focus, string][] = [...(phone ? [] : [["ipad", t("Open the iPad", "打开 iPad")] as [Focus, string]]), ["iphone", t("Open the iPhone", "打开 iPhone")], ["airpods", t("Open the AirPods", "打开 AirPods")], ["market", t("Open the market display", "打开行情显示器")], ["car", t("Look at the Ferrari F40", "看看法拉利 F40")], ["rocket", t("Launch the Starship", "发射星舰")], ...(phone ? [] : [["pencil", t("Draw on the desk", "在桌面上画画")] as [Focus, string]])];
+  const objects: [Focus, string][] = [...(phone ? [] : [["ipad", t("Open the iPad", "打开 iPad")] as [Focus, string]]), ["iphone", t("Open the iPhone", "打开 iPhone")], ["airpods", t("Open the AirPods", "打开 AirPods")], ["market", t("Open the market display", "打开行情显示器")], ["car", t("Look at the Ferrari F40", "看看法拉利 F40")], ...(phone ? [] : [["rocket", t("Launch the Starship", "发射星舰")], ["pencil", t("Draw on the desk", "在桌面上画画")]] as [Focus, string][])];
   const short = vh < 500, panels = gadgets.some((g) => g !== "audio" || pod === "connected");
 
   return (
-    <div className="stage" data-focus={focus} data-ready={ready} data-layout={stage?.layout} data-night={(night && webgl !== false) || undefined} data-phone={phone || undefined} data-fallback={webgl === false || undefined}>
+    <div className="stage" data-focus={focus} data-ready={ready || work} data-layout={stage?.layout} data-night={(night && webgl !== false) || undefined} data-phone={phone || undefined} data-fallback={webgl === false || undefined}>
       <h1 className="sr">{site.person.name}. {t("An interactive desk. Use Quick View for a plain summary.", "交互式书桌。使用“快速浏览”可查看简明介绍。")}</h1>
       <nav className="sr-nav" aria-label={t("Objects on the desk", "桌上的物品")} hidden={focus !== "desk" || work}>{objects.map(([f, l]) => <button key={f} onClick={() => go(f)}>{l}</button>)}</nav>
       {/* everything on the physical displays sits under the canvas and shows through its glass */}
@@ -87,7 +90,7 @@ export default function Experience() {
         <div className="slot3" data-on={focus === "iphone"} data-show={webgl !== false || focus === "iphone"}><Device kind="iphone" w={focus === "iphone" || stage.dom.iphone.keep ? stage.dom.iphone.fw : stage.dom.iphone.w} h={focus === "iphone" || stage.dom.iphone.keep ? stage.dom.iphone.fh : stage.dom.iphone.h} /></div>
         {webgl !== false && <div className="slot3" inert><div className="mon-wrap" ref={(n) => { screens.monitor = n; }}><MonitorScreen /></div></div>}
       </div>}
-      {webgl && <Scene />}
+      {webgl && <Safe><Scene /></Safe>}
       {webgl === false && <Flat />}
       <div id="hover-label" className="hover-label glass-lite" aria-hidden="true" />
 

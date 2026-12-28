@@ -52,6 +52,6 @@ export const DESK: Record<LayoutName, [number, number, number]> = { wide: [122, 
 export const VIEWS: Record<LayoutName, { target: [number, number, number]; pitch: number; hw: number; hh: number; fov: number }> = {
   wide: { target: [-3.18, 10.06, 1], pitch: 23.77, hw: 38.67, hh: 18, fov: 24 },
   tall: { target: [-1.19, 10.72, 4], pitch: 28.24, hw: 21.7, hh: 26, fov: 24 },
-  phone: { target: [-0.83, 5.22, 1], pitch: 24.92, hw: 9.07, hh: 17.5, fov: 24 },
-  land: { target: [-1.96, 7.94, 0], pitch: 17, hw: 18, hh: 12, fov: 24 },
+  phone: { target: [0, 6.9, 1], pitch: 22, hw: 6.35, hh: 14.7, fov: 24 },
+  land: { target: [0, 8.2, 0], pitch: 17, hw: 18, hh: 11, fov: 24 },
 };

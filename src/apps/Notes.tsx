@@ -11,7 +11,7 @@ import type { AppProps } from "@/os/registry";
 import { Header, useSize } from "./ui";
 
 export default function Notes({ params }: AppProps) {
-  const notes = useNotes(), t = useT(), [ref, w] = useSize(), narrow = w < 660, [id, setId] = useState<string | null>(params?.note ?? null), [folder, setFolder] = useState("all"), [q, setQ] = useState(""), [open, setOpen] = useState(!!params?.note);
+  const { notes, bad, retry } = useNotes(), t = useT(), [ref, w] = useSize(), narrow = w < 660, [id, setId] = useState<string | null>(params?.note ?? null), [folder, setFolder] = useState("all"), [q, setQ] = useState(""), [open, setOpen] = useState(!!params?.note);
   useEffect(() => { if (params?.note) { setId(params.note); setOpen(true); } }, [params]);
   useEffect(() => { places.notes = open && id ? { note: id } : undefined; }, [open, id]);
   const list = useMemo(() => (notes ?? []).filter((n) => (folder === "all" || n.folder === folder) && (!q || (n[t.lang].title + n[t.lang].body).toLowerCase().includes(q.toLowerCase()))), [notes, folder, q, t.lang]);
@@ -30,7 +30,7 @@ export default function Notes({ params }: AppProps) {
       </aside>
       <main className="detail" inert={(narrow && !open) || undefined}>
         <Header left={narrow && <button className="nav-back" onClick={() => setOpen(false)}><ChevronLeft />{t("Notes", "备忘录")}</button>} title="" />
-        <div className="scroll">{cur ? <article className="prose" key={cur.id + t.lang}><time>{date(cur.date)}</time><h1>{cur[t.lang].title}</h1><Markdown remarkPlugins={[gfm]} components={{ a: (p) => <a href={p.href} target="_blank" rel="noreferrer">{p.children}</a> }}>{cur[t.lang].body}</Markdown></article> : <div className="tv-wait" />}</div>
+        <div className="scroll">{cur ? <article className="prose" key={cur.id + t.lang}><time>{date(cur.date)}</time><h1>{cur[t.lang].title}</h1><Markdown remarkPlugins={[gfm]} components={{ a: (p) => <a href={p.href} target="_blank" rel="noreferrer">{p.children}</a> }}>{cur[t.lang].body}</Markdown></article> : bad ? <div className="empty"><b>{t("The notes could not be loaded", "备忘录加载失败")}</b><button className="btn" onClick={retry}>{t("Try Again", "重试")}</button></div> : notes ? null : <div className="tv-wait" />}</div>
       </main>
     </div>
   );

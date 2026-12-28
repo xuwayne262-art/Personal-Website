@@ -36,7 +36,7 @@ const make = (kind: OS["kind"]) => create<OS>((set, get) => ({
   goBack: () => { const b = get().back; if (b && get().wins[b.from]) get().swap(b.from, "left"); },
   home: () => { const via = get().overlay === "switcher" ? "away" : "icon"; set({ overlay: null, back: null, wins: map(get().wins, (w) => (w.shown || via === "away" ? { ...w, shown: false, via } : w)) }); },
   hide: (id) => { patch(set, get, id, { shown: false, via: "icon" }); set({ back: null }); },
-  close: (id) => { const n = { ...get().wins }; delete n[id]; set({ wins: n }); },
+  close: (id) => { const n = { ...get().wins }; delete n[id]; const b = get().back; set({ wins: n, back: b && (b.from === id || b.to === id) ? null : b }); },
   raise: (id) => { if (get().wins[id]?.z !== z) patch(set, get, id, { z: ++z }); },
   setMode: (id, mode, rect) => patch(set, get, id, { mode, z: ++z, ...(rect ? { rect } : {}) }),
   setOverlay: (overlay) => set({ overlay }),

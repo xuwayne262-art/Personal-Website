@@ -18,17 +18,15 @@
     "rocket":  { "pos": [-17.1, 0.68, -9.6], "yaw": 5, "tilt": 0, "roll": 0, "scale": 0.81 }
   },
   "phone": {
-    "iphone":  { "pos": [3.4, 0, -5.6], "yaw": 0, "tilt": 16, "roll": 0, "stand": true, "scale": 1 },
-    "airpods": { "pos": [4.2, 0, 10.2], "yaw": -20, "tilt": 0, "roll": 0, "scale": 0.87 },
-    "monitor": { "pos": [-4.7, 0, 12.6], "yaw": 12, "tilt": 6, "roll": 0, "scale": 0.42 },
-    "car":     { "pos": [0.7, 0, 16.5], "yaw": -162, "tilt": 0, "roll": 0, "scale": 0.21 },
-    "rocket":  { "pos": [-5.2, 0.521, -5.9], "yaw": 5, "tilt": 0, "roll": 0, "scale": 0.62 }
+    "iphone":  { "pos": [0, 0, -5.6], "yaw": 0, "tilt": 16, "roll": 0, "stand": true, "scale": 1 },
+    "airpods": { "pos": [3.35, 0, 5.6], "yaw": -20, "tilt": 0, "roll": 0, "scale": 0.56 },
+    "monitor": { "pos": [-3.1, 0, 6.5], "yaw": 14, "tilt": 6, "roll": 0, "scale": 0.29 },
+    "car":     { "pos": [1.5, 0, 10.6], "yaw": -160, "tilt": 0, "roll": 0, "scale": 0.17 }
   },
   "land": {
-    "iphone":  { "pos": [2.9, 0, -7.7], "yaw": 0, "tilt": 16, "roll": 0, "stand": true, "scale": 1 },
-    "airpods": { "pos": [13.2, 0, 5.8], "yaw": 0, "tilt": 0, "roll": 0, "scale": 0.8 },
-    "monitor": { "pos": [-10.3, 0, -11.9], "yaw": 28, "tilt": 6, "roll": 0, "scale": 0.72 },
-    "car":     { "pos": [17.3, 0, -15.8], "yaw": -154, "tilt": 0, "roll": 0, "scale": 0.42 },
-    "rocket":  { "pos": [-21, 0.386, -7.2], "yaw": 20, "tilt": 0, "roll": 0, "scale": 0.46 }
+    "iphone":  { "pos": [0, 0, -7.7], "yaw": 0, "tilt": 16, "roll": 0, "stand": true, "scale": 1 },
+    "airpods": { "pos": [9.8, 0, 4.6], "yaw": -14, "tilt": 0, "roll": 0, "scale": 0.86 },
+    "monitor": { "pos": [-14.6, 0, -9.6], "yaw": 26, "tilt": 6, "roll": 0, "scale": 0.78 },
+    "car":     { "pos": [16.2, 0, -10.4], "yaw": -154, "tilt": 0, "roll": 0, "scale": 0.44 }
   }
 }
