@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { L } from "@/config/site";
 
-export type Focus = "desk" | "ipad" | "iphone" | "market" | "airpods" | "car";
+export type Focus = "desk" | "ipad" | "iphone" | "market" | "airpods" | "car" | "rocket";
 /** Glass panels that float over the desk. Any of them can be open at once; the last one is in front. */
 export type Gadget = "market" | "audio" | "music";
 export type AppId = "safari" | "about" | "stocks" | "news" | "notes" | "files" | "calendar" | "mail" | "settings" | "linkedin" | "github" | "instagram" | "spotify" | "photos";

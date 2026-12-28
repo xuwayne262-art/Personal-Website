@@ -40,7 +40,7 @@ export function Gadgets({ stage, onDisconnect }: { stage: Stage; onDisconnect: (
   const t = useT(), focus = useUI((s) => s.focus), work = useUI((s) => s.work), wanted = useUI((s) => s.gadgets), gz = useUI((s) => s.gz), pod = usePods((s) => s.state), { addGadget: add, dropGadget: drop, setFocus } = useUI.getState();
   const open = wanted.filter((g) => g !== "audio" || pod === "connected"), at = arrange(stage.vw, stage.vh, stage.phone || stage.vh < 500, open);
   // panels step aside while you use a device, look at the car or put the earbud in, and are there when you come back
-  const away = work || focus === "ipad" || focus === "iphone" || focus === "car" || pod === "playing" || (pod === "returning" && focus === "airpods");
+  const away = work || focus === "ipad" || focus === "iphone" || focus === "car" || focus === "rocket" || pod === "playing" || (pod === "returning" && focus === "airpods");
   const names: Record<Gadget, string> = { market: t("Markets", "行情"), audio: "AirPods", music: "Spotify" };
   const base = (g: Gadget) => ({ ...at[g]!, id: g, z: gz[g] ?? 0, depth: open.length - 1 - open.indexOf(g), away, label: names[g], onFocus: () => add(g), onClose: () => drop(g) });
   const shut = (g: Gadget) => at[g]!.folded && <Folded name={names[g]} onOpen={() => add(g)} />;

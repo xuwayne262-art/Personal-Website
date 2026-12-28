@@ -6,7 +6,7 @@ import anchors from "./anchors.json";
 export type LayoutName = keyof typeof layouts;
 export type DeviceName = "ipad" | "iphone" | "monitor";
 interface Spot { pos: number[]; yaw: number; tilt: number; roll: number; scale: number; portrait?: boolean; stand?: boolean }
-export const layoutOf = (n: LayoutName) => layouts[n] as unknown as Partial<Record<"ipad" | "iphone" | "airpods" | "monitor" | "pencil" | "car", Spot>>;
+export const layoutOf = (n: LayoutName) => layouts[n] as unknown as Partial<Record<"ipad" | "iphone" | "airpods" | "monitor" | "pencil" | "car" | "rocket", Spot>>;
 
 const rad = Math.PI / 180;
 const T = (x: number, y: number, z: number) => new Matrix4().makeTranslation(x, y, z);
@@ -33,6 +33,7 @@ export function place(name: LayoutName) {
     } else if (n === "monitor") { out.monitor = mul(base, T(0, 7.9, -0.9), Rx(-c.tilt)); out.monitor_stand = base; }
     else if (n === "airpods") out.airpods = mul(base, T(0, 2.36, 0));
     else if (n === "car") out.car = base;
+    else if (n === "rocket") out.rocket = base;
     else if (n === "pencil") out.pencil = mul(base, T(0, 0.39, 0));
   }
   return out;
