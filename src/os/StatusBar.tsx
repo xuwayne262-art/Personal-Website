@@ -4,6 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useT, useUI } from "@/store/ui";
 import { useAudio } from "@/lib/audio";
+import { useSpotify } from "@/lib/spotify";
 import { useNow } from "@/lib/clock";
 import { useDevice } from "./ctx";
 
@@ -33,12 +34,12 @@ export function StatusBar({ onDark }: { onDark: boolean }) {
 
 /** Grows when something is really happening: a banner, or music playing. */
 function Island() {
-  const banner = useUI((s) => s.banner), { playing, track, toggle } = useAudio(), t = useT(), mode = banner ? "note" : playing ? "music" : "rest";
+  const banner = useUI((s) => s.banner), a = useAudio(), s = useSpotify(), playing = a.playing || s.playing, toggle = s.playing ? s.toggle : a.toggle, t = useT(), mode = banner ? "note" : playing ? "music" : "rest";
   return (
     <motion.div className="island" data-mode={mode} initial={false} animate={mode === "note" ? { width: 366, height: banner?.body ? 74 : 58, borderRadius: 34 } : mode === "music" ? { width: 196, height: 35, borderRadius: 18 } : { width: 112, height: 33, borderRadius: 17 }} transition={{ type: "spring", stiffness: 380, damping: 32 }} role="status">
       <AnimatePresence mode="popLayout" initial={false}>
         {mode === "note" && <motion.div key="n" className="is-note" initial={{ opacity: 0, filter: "blur(6px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0 }}><b>{banner!.title}</b>{banner!.body && <span>{banner!.body}</span>}</motion.div>}
-        {mode === "music" && <motion.button key="m" className="is-music" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={toggle} aria-label={playing ? t("Pause", "暂停") : t("Play", "播放")}><span className="is-art" style={{ background: track.art }} /><Bars on={playing} /></motion.button>}
+        {mode === "music" && <motion.button key="m" className="is-music" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={toggle} aria-label={playing ? t("Pause", "暂停") : t("Play", "播放")}><span className="is-art" style={{ background: s.playing ? "#1ed760" : a.track.art }} /><Bars on={playing} /></motion.button>}
       </AnimatePresence>
     </motion.div>
   );

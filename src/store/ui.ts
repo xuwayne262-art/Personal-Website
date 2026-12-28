@@ -5,7 +5,7 @@ import type { L } from "@/config/site";
 
 export type Focus = "desk" | "ipad" | "iphone" | "market" | "airpods" | "car";
 /** Glass panels that float over the desk. Any of them can be open at once; the last one is in front. */
-export type Gadget = "market" | "audio" | "music";
+export type Gadget = "market" | "audio";
 export type AppId = "safari" | "about" | "stocks" | "news" | "notes" | "files" | "calendar" | "mail" | "settings" | "linkedin" | "github" | "instagram" | "spotify" | "photos";
 export type Lang = "en" | "zh";
 export type Quality = "auto" | "high" | "low";
@@ -44,7 +44,8 @@ export const useUI = create<UI>((set, get) => ({
     setTimeout(() => get().banner?.id === n.id && set({ banner: null }), 3600);
   },
   popOut: (id) => {
-    if (id === "stocks" || id === "spotify") { set({ focus: "desk", touched: true }); get().addGadget(id === "stocks" ? "market" : "music"); return; }
+    if (id === "stocks") { set({ focus: "desk", touched: true }); get().addGadget("market"); return; }
+    if (id === "spotify") { get().setFocus("airpods"); return; } // the playlist lives in the AirPods panel, which connects them first
     const vw = innerWidth, vh = innerHeight, w = Math.min(760, vw - 24), h = Math.min(560, vh - 150), n = get().spatial.length;
     set({ focus: "desk", touched: true, spatial: [...get().spatial.filter((s) => s.id !== id), { id, w, h, x: (vw - w) / 2 + n * 28, y: Math.max(20, (vh - h) / 2 - 30 + n * 24), z: ++z, min: false }] });
   },

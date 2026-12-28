@@ -1,15 +1,15 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Contrast, Languages, Maximize, Minimize, Moon, Music2, SkipForward, Sparkles, Sun, Volume2, VolumeX, Wind, X } from "lucide-react";
+import { Contrast, Languages, Maximize, Minimize, Moon, Music2, Sparkles, Sun, Volume2, VolumeX, Wind, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { site, watchlist } from "@/config/site";
 import { usePrefs, useT, useUI, type AppId } from "@/store/ui";
-import { useAudio } from "@/lib/audio";
+import { useSpotify } from "@/lib/spotify";
 import { useNow } from "@/lib/clock";
 import { feedback } from "@/lib/sound";
 import { useNotes } from "@/lib/content";
 import { fileTree } from "@/content/files";
-import { AppIcon } from "./icons";
+import { AppIcon, SPOTIFY } from "./icons";
 import { apps, visible } from "./registry";
 import { useDevice } from "./ctx";
 import { PlayIcon } from "./StatusBar";
@@ -24,15 +24,15 @@ function Scrim({ children, label }: { children: React.ReactNode; label: string }
 
 /** Every control here changes something real on the site. */
 export function ControlCenter() {
-  const p = usePrefs(), t = useT(), a = useAudio(), [fs, setFs] = useState(false), can = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
+  const p = usePrefs(), t = useT(), { use } = useDevice(), s = useSpotify(), [fs, setFs] = useState(false), can = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
   useEffect(() => { const f = () => setFs(!!document.fullscreenElement); f(); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, []);
   const T = ({ on, icon, name, act }: { on: boolean; icon: React.ReactNode; name: string; act: () => void }) => <button className="cc-t glass" data-on={on} aria-pressed={on} onClick={() => { feedback(); act(); }}><span>{icon}</span>{name}</button>;
   return (
     <Scrim label={t("Control Center", "控制中心")}><motion.div className="cc" {...drop} style={{ transformOrigin: "100% 0" }}>
-      <div className="cc-music glass">
-        <span className="cc-art" style={{ background: a.track.art }} /><div><b>{a.playing || a.time ? t.l(a.track.title) : t("Not Playing", "未在播放")}</b><small>{t.l(a.track.by)}</small></div>
-        <button aria-label={a.playing ? t("Pause", "暂停") : t("Play", "播放")} onClick={a.toggle}><PlayIcon on={a.playing} /></button><button aria-label={t("Next track", "下一首")} onClick={() => a.next()}><SkipForward fill="currentColor" strokeWidth={0} /></button>
-      </div>
+      {visible("spotify") && <div className="cc-music glass">
+        <button className="cc-list" onClick={() => { feedback(); use.getState().open("spotify"); }}><span className="cc-art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SPOTIFY} /></svg></span><span><b>{site.playlist.name}</b><small>{s.playing ? t("Playing on Spotify", "正在 Spotify 播放") : s.current ? t("Paused", "已暂停") : t("My playlist on Spotify", "我在 Spotify 上的歌单")}</small></span></button>
+        {s.current && <button aria-label={s.playing ? t("Pause", "暂停") : t("Play", "播放")} onClick={s.toggle}><PlayIcon on={s.playing} /></button>}
+      </div>}
       <Slider name={t("Brightness", "亮度")} icon={<Sun />} v={(p.dim - 0.3) / 0.7} set={(v) => p.set({ dim: 0.3 + v * 0.7 })} />
       <Slider name={t("Volume", "音量")} icon={p.volume ? <Volume2 /> : <VolumeX />} v={p.volume} set={(v) => p.set({ volume: v })} />
       <div className="cc-grid">
