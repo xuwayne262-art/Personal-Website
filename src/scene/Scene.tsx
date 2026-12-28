@@ -13,6 +13,7 @@ import { Pencil, pad, setPencil } from "./pencil";
 import { glassRects, pods, screens, usePods, useStage, wake } from "./stage";
 import { ROCKET_STAGES, flight, launch, makeRocket, onFlight, rocketView, useFlight, type Rocket } from "./rocket";
 import { SoftFocus } from "./softFocus";
+import { asset } from "@/lib/asset";
 
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a), 0, 1);
@@ -66,7 +67,7 @@ function World({ low }: { low: boolean }) {
   // geometry
   useEffect(() => {
     let live = true; const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-    loader.load("/models/desk.glb", (gltf) => {
+    loader.load(asset("/models/desk.glb"), (gltf) => {
       if (!live) return;
       for (const node of [...gltf.scene.children]) {
         const n = node.name, dev = n.split("_")[0] as "ipad" | "iphone" | "monitor";
@@ -85,12 +86,12 @@ function World({ low }: { low: boolean }) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         invalidate(); setTimeout(() => live && useUI.getState().set({ ready: true }), 60);
         // the car is the one object nobody has to wait for
-        loader.load("/models/car.glb", (car) => {
+        loader.load(asset("/models/car.glb"), (car) => {
           if (!live) return;
           kit.car.attach(car.scene, kit.mats);
           invalidate();
         }, undefined, () => {});
-        loader.load("/models/rocket.glb", (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); invalidate(); }, undefined, () => {});
+        loader.load(asset("/models/rocket.glb"), (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); invalidate(); }, undefined, () => {});
         // compile the glass shader while nothing is moving, so the first panel opens without a hitch
         setTimeout(() => { if (!live || low) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMaterial()); m.position.set(0, -50, 0); gl.compileAsync(m, cam, scene).finally(() => { m.geometry.dispose(); }); }, 900);
       }));
@@ -110,7 +111,7 @@ function World({ low }: { low: boolean }) {
     const [w, d, z] = DESK[stage.layout]; kit.desk.scale.set(w, 1, d); kit.desk.position.set(0, 0, z);
     const use = (t: THREE.Texture) => { (kit.desk.material as THREE.Material).dispose(); const m = deskMaterial(t); m.uniforms.size.value.set(w, d); kit.desk.material = m; kit.desk.visible = true; invalidate(); };
     const have = kit.tex[stage.layout]; if (have) use(have);
-    else { kit.desk.visible = false; new THREE.TextureLoader().load(`/img/shadow-${stage.layout}.webp`, (t) => { t.generateMipmaps = true; t.anisotropy = 4; kit.tex[stage.layout] = t; use(t); }); }
+    else { kit.desk.visible = false; new THREE.TextureLoader().load(asset(`/img/shadow-${stage.layout}.webp`), (t) => { t.generateMipmaps = true; t.anisotropy = 4; kit.tex[stage.layout] = t; use(t); }); }
     cam.fov = VIEWS[stage.layout].fov; cam.updateProjectionMatrix(); st.current.layout = stage.layout; invalidate();
   }, [stage, kit, cam, invalidate]);
 

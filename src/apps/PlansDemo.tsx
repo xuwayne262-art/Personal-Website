@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { site } from "@/config/site";
 import { useT } from "@/store/ui";
 import { useSize } from "./ui";
+import { asset } from "@/lib/asset";
 
 /** A small working copy of UCSDPlans, on a slice of its own published data (public/data/courses.json). */
 type Sec = [string, string, [string, number, number][], number, number];
@@ -58,7 +59,7 @@ export function PlansDemo() {
     </div>);
   return (
     <div className="pd" ref={ref} data-narrow={narrow}>
-      <header>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/ucsdplans.png" alt="" width={26} height={26} /><b>UCSDPlans</b><span>{t("Demo", "演示")}</span><a href={site.links.ucsdplans} target="_blank" rel="noreferrer">{t("Open the real site", "打开网站")}</a></header>
+      <header>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/img/ucsdplans.png")} alt="" width={26} height={26} /><b>UCSDPlans</b><span>{t("Demo", "演示")}</span><a href={site.links.ucsdplans} target="_blank" rel="noreferrer">{t("Open the real site", "打开网站")}</a></header>
       {narrow && <div className="seg pd-panes"><button aria-selected={pane === "find"} onClick={() => setPane("find")}>{t("Courses", "课程")}</button><button aria-selected={pane === "week"} onClick={() => setPane("week")}>{t("My week", "我的课表")} {plan.length > 0 && `(${plan.length})`}</button></div>}
       <div className="pd-cols">{(!narrow || pane === "find") && find}{(!narrow || pane === "week") && week}</div>
       <footer>{t(`Real UCSDPlans data: ${data?.meta.term ?? ""} lectures as listed on ${data?.meta.read ?? ""}, grades ${data?.meta.years ?? ""} from the UCSD Associated Students archive. A slice for demonstration; past averages do not predict a grade.`, `数据来自 UCSDPlans：${data?.meta.term ?? ""} 讲座信息（${data?.meta.read ?? ""} 读取），成绩数据为 ${data?.meta.years ?? ""} 年 UCSD 学生会公开档案。仅作演示；历史平均分不代表未来成绩。`)}</footer>

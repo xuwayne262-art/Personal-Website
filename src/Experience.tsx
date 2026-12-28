@@ -21,6 +21,7 @@ import { Gadgets } from "@/spatial/Gadgets";
 import { PencilCard } from "@/spatial/PencilCard";
 import { RocketCard } from "@/spatial/RocketCard";
 import { Work } from "@/spatial/Work";
+import { asset } from "@/lib/asset";
 
 const Scene = dynamic(() => import("@/scene/Scene"), { ssr: false });
 const hasWebGL = () => { try { const c = document.createElement("canvas"), g = c.getContext("webgl2"); if (!g) return false; g.getExtension("WEBGL_lose_context")?.loseContext(); return true; } catch { return false; } };
@@ -113,6 +114,6 @@ export default function Experience() {
   /** No WebGL: a still of the same desk, with the same objects to press. */
   function Flat() {
     const L = stage?.layout ?? "wide"; if (inDevice) return null;
-    return <div className="flat">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/img/poster-${L}.webp`} alt={t("A white desk with an iPad, an iPhone, AirPods and a small market display", "白色书桌，上面有 iPad、iPhone、AirPods 和小型行情显示器")} /><div className="flat-nav">{objects.map(([f, l]) => <button key={f} className="btn" onClick={() => go(f)}>{l}</button>)}</div></div>;
+    return <div className="flat">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset(`/img/poster-${L}.webp`)} alt={t("A white desk with an iPad, an iPhone, AirPods and a small market display", "白色书桌，上面有 iPad、iPhone、AirPods 和小型行情显示器")} /><div className="flat-nav">{objects.map(([f, l]) => <button key={f} className="btn" onClick={() => go(f)}>{l}</button>)}</div></div>;
   }
 }

@@ -5,6 +5,7 @@ import { site } from "@/config/site";
 import { ago, frontPage, useNews } from "@/lib/news";
 import { reducedNow, useT, useUI, type AppId } from "@/store/ui";
 import { useDevice } from "./ctx";
+import { asset } from "@/lib/asset";
 
 type Open = (id: AppId, p?: Record<string, string>) => void;
 
@@ -27,5 +28,5 @@ export function PhotoWidget({ open }: { open: Open }) {
   const t = useT(), { active } = useDevice(), [i, set] = useState(0), all = site.photos, p = all[i % all.length];
   useEffect(() => { if (!active || all.length < 2) return; const id = setInterval(() => { if (!document.hidden && !reducedNow()) set((x) => x + 1); }, 6500); return () => clearInterval(id); }, [active, all.length]);
   return <button className="widget w-photo" aria-label={`${t("Photos", "照片")}: ${t.l(p.name)}`} onClick={() => open("photos", { photo: p.id })}>
-    <AnimatePresence initial={false}><motion.img key={p.id} src={`/photos/${p.id}-thumb.jpg`} alt="" draggable={false} initial={{ opacity: 0, scale: 1.07 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9, ease: [0.3, 0.1, 0.2, 1] }} /></AnimatePresence><b>{t.l(p.name)}</b></button>;
+    <AnimatePresence initial={false}><motion.img key={p.id} src={asset(`/photos/${p.id}-thumb.jpg`)} alt="" draggable={false} initial={{ opacity: 0, scale: 1.07 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9, ease: [0.3, 0.1, 0.2, 1] }} /></AnimatePresence><b>{t.l(p.name)}</b></button>;
 }

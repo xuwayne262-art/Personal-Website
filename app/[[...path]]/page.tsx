@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Experience from "@/Experience";
 import { site } from "@/config/site";
+import { asset } from "@/lib/asset";
 
 const APPS: Record<string, string> = { safari: "UCSDPlans in Safari", about: "About", ideas: "Ideas", stocks: "Stocks", news: "News", notes: "Notes", files: "Files", calendar: "Calendar", mail: "Contact", settings: "Settings", github: "GitHub", linkedin: "LinkedIn", instagram: "Instagram", spotify: "Spotify", photos: "Photos" };
 const TOP: Record<string, string> = { market: "Markets", airpods: "AirPods", car: "Ferrari F40", rocket: "Starship", pencil: "Pencil", work: "Quick View", ipad: "iPad", iphone: "iPhone" };
@@ -21,7 +22,7 @@ export default async function Page({ params }: P) {
   const p = site.person, ld = { "@context": "https://schema.org", "@type": "Person", name: p.name, url: site.url, jobTitle: p.role.en, address: { "@type": "PostalAddress", addressLocality: "San Diego", addressRegion: "CA" }, affiliation: { "@type": "CollegeOrUniversity", name: p.schoolLong.en }, sameAs: [site.links.ucsdplans, site.links.github, site.links.linkedin, site.links.instagram].filter(Boolean) };
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-    <picture className="poster" aria-hidden="true"><source media="(max-height:499px)" srcSet="/img/poster-land.webp" /><source media="(max-width:599px)" srcSet="/img/poster-phone.webp" /><source media="(max-aspect-ratio:102/100)" srcSet="/img/poster-tall.webp" />{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/poster-wide.webp" alt="" fetchPriority="high" /></picture>
+    <picture className="poster" aria-hidden="true"><source media="(max-height:499px)" srcSet={asset("/img/poster-land.webp")} /><source media="(max-width:599px)" srcSet={asset("/img/poster-phone.webp")} /><source media="(max-aspect-ratio:102/100)" srcSet={asset("/img/poster-tall.webp")} />{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/img/poster-wide.webp")} alt="" fetchPriority="high" /></picture>
     <Experience />
     <noscript><div className="nojs"><h1>{p.name}</h1><p>{site.intro.en.join(" ")}</p><p><a href={site.links.ucsdplans}>UCSDPlans</a> · <a href={site.links.github}>GitHub</a> · <a href={`mailto:${site.links.email}`}>{site.links.email}</a></p></div></noscript>
   </>;

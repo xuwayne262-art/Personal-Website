@@ -100,6 +100,8 @@ The desk has a few objects that do things: drag the Ferrari to drive it (tap it 
 
 The Ideas app is a brainstorming board: two topics make one question, visitors add their own notes, and the board can be put into an email they send themselves. Its questions, and the page on working with AI, are in `src/content/ideas.ts`.
 
+Everything in `public` is addressed with a fingerprint of its contents (`src/lib/asset.ts`, filled in by `next.config.ts` on each build). Use `asset("/img/…")` for any new picture, model or sound, so visitors never see an old file on a new page.
+
 Jobs are in `src/config/site.ts` and appear in About Me, LinkedIn, Quick View and the résumé. The résumé is the page `/resume`; after changing anything on it, run `node tools/resume.mjs` with the site running to print the PDF again.
 
 The Starship is an original 1:500 model made from published dimensions (`tools/models/rocket.py`). It is unofficial and not connected with SpaceX.

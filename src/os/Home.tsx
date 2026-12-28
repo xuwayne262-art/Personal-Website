@@ -10,6 +10,7 @@ import { apps, homeApps } from "./registry";
 import { AppIcon } from "./icons";
 import { local, useDevice } from "./ctx";
 import { NewsWidget, PhotoWidget } from "./HomeWidgets";
+import { asset } from "@/lib/asset";
 
 export function Home({ behind }: { behind: boolean }) {
   const d = useDevice(), { kind, use } = d, t = useT(), set = homeApps[kind], overlay = use((s) => s.overlay);
@@ -30,7 +31,7 @@ export function Home({ behind }: { behind: boolean }) {
         <div className="widgets">
           <button className="widget w-me" onClick={() => open("about")}><Avatar /><span><b>{site.person.name}</b><small>{t.l(site.person.major)}</small><small>{t.l(site.person.school)}</small></span></button>
           <button className="widget w-plans" onClick={() => open("safari", { tab: "live" })}>
-            <span className="w-top">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/ucsdplans.png" alt="" width={34} height={34} /><b>UCSDPlans</b></span>
+            <span className="w-top">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/img/ucsdplans.png")} alt="" width={34} height={34} /><b>UCSDPlans</b></span>
             <span className="w-big">1,000+</span><small>{t("users in its first month", "上线首月用户")}</small>
           </button>
           {kind === "ipad" && <><NewsWidget open={open} />{site.photos.length > 0 && <PhotoWidget open={open} />}<button className="widget w-market" onClick={() => open("stocks", { symbol })}><MiniQuote symbol={symbol} /></button></>}

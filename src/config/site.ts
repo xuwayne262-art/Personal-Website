@@ -75,9 +75,9 @@ export const site = {
     hidden: ["AIArchive", "triton-path-ai"],
   },
 
-  /** Newest first. Shown in About Me, LinkedIn, Quick View and the résumé. */
+  /** Newest first. Shown in About Me, LinkedIn, Quick View and the résumé. An empty `to` reads "Present". */
   experience: [
-    { role: { en: "Founder and developer", zh: "创始人与开发者" }, org: { en: "UCSDPlans", zh: "UCSDPlans" }, kind: { en: "Self-employed", zh: "自主创业" }, from: "2025-05", to: "2026-12", place: { en: "San Diego, remote", zh: "圣迭戈，远程" },
+    { role: { en: "Founder and developer", zh: "创始人与开发者" }, org: { en: "UCSDPlans", zh: "UCSDPlans" }, kind: { en: "Self-employed", zh: "自主创业" }, from: "2025-05", to: "", place: { en: "San Diego, remote", zh: "圣迭戈，远程" },
       did: { en: "Created a course planning platform for UC San Diego students. More than 1,000 people used it in its first month.", zh: "为 UC San Diego 学生打造选课规划平台，上线首月用户超过 1,000 人。" }, skill: { en: "Forward deployed engineering", zh: "前线部署工程（FDE）" } },
     { role: { en: "Assistant", zh: "助理" }, org: { en: "Guotai Haitong Securities", zh: "国泰海通证券" }, kind: { en: "Internship", zh: "实习" }, from: "2026-08", to: "2026-10", place: { en: "Shanghai", zh: "上海" },
       did: { en: "Supported company screening and due diligence in the semiconductor sector.", zh: "协助半导体行业的公司筛选与尽职调查。" }, skill: { en: "Information and industry research", zh: "信息研究与行业研究" } },

@@ -10,6 +10,7 @@ import { osStores } from "@/store/os";
 import type { AppProps } from "@/os/registry";
 import { Experience } from "./Experience";
 import { Header } from "./ui";
+import { asset } from "@/lib/asset";
 
 export const GH = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={GITHUB} /></svg>;
 export default function About({ host }: AppProps) {
@@ -20,8 +21,8 @@ export default function About({ host }: AppProps) {
       <div className="ab-main">
         <h1>{p.name}</h1><p className="ab-role">{t.l(p.role)}</p>
         <div className="ab-act">
-          {l.email && <a href={mailto()}><Mail />{t("Mail", "邮件")}</a>}{l.github && <a href={l.github} target="_blank" rel="noreferrer"><GH />GitHub</a>}{l.linkedin && <a href={l.linkedin} target="_blank" rel="noreferrer"><b>in</b>LinkedIn</a>}{l.resume && <a href={l.resume} target="_blank" rel="noreferrer"><FileText />{t("Résumé", "简历")}</a>}
-          <button onClick={() => (host === "space" ? window.open(l.ucsdplans, "_blank") : osStores[host].getState().open("safari", { tab: "live" }))}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/ucsdplans.png" alt="" />UCSDPlans</button>
+          {l.email && <a href={mailto()}><Mail />{t("Mail", "邮件")}</a>}{l.github && <a href={l.github} target="_blank" rel="noreferrer"><GH />GitHub</a>}{l.linkedin && <a href={l.linkedin} target="_blank" rel="noreferrer"><b>in</b>LinkedIn</a>}{l.resume && <a href={asset(l.resume)} target="_blank" rel="noreferrer"><FileText />{t("Résumé", "简历")}</a>}
+          <button onClick={() => (host === "space" ? window.open(l.ucsdplans, "_blank") : osStores[host].getState().open("safari", { tab: "live" }))}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/img/ucsdplans.png")} alt="" />UCSDPlans</button>
         </div>
         <div className="ab-intro">{site.intro[t.lang].map((x) => <p key={x}>{x}</p>)}</div>
         {host !== "space" && <button className="ab-idea" onClick={() => osStores[host].getState().open("ideas")}><AppIcon id="ideas" size={44} /><span><b>{t("Brainstorm with me", "一起头脑风暴")}</b><small>{t("Mix two topics, get a question, add your thought.", "选两个话题，得到一个问题，写下你的想法。")}</small></span><ChevronRight /></button>}
@@ -47,7 +48,7 @@ function Lanyard() {
         <motion.div className="card3" role="button" tabIndex={0} aria-label={t("Name card. Drag to turn it", "名片，拖动可翻转")} style={{ rotateY: ry, rotateX: rx }} data-nodrag
           onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); ry.stop(); swing.stop(); y.stop(); drag.current = { x: e.clientX, y: e.clientY, r: ry.get(), t: performance.now(), moved: false }; }}
           onPointerUp={(e) => { const d = drag.current; drag.current = null; if (!d) return; if (!d.moved) { flip(); return; } const v = (e.clientX - d.x) / Math.max(16, performance.now() - d.t); settle(Math.round((ry.get() + v * 60) / 180) * 180); }} onPointerCancel={() => { drag.current = null; settle(Math.round(ry.get() / 180) * 180); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }}>
-          <div className="face front" data-photo={!!p.headshot || undefined}>{p.headshot && /* eslint-disable-next-line @next/next/no-img-element */ <img className="shot" src={p.headshot} alt={p.name} draggable={false} />}<i className="slot" /><div className="mono">{!p.headshot && p.monogram}</div><div><b>{p.name}</b><span>{t.l(p.major)}</span><span>{t.l(p.school)}</span></div><motion.i className="sheen" style={{ background: sheen }} /></div>
+          <div className="face front" data-photo={!!p.headshot || undefined}>{p.headshot && /* eslint-disable-next-line @next/next/no-img-element */ <img className="shot" src={asset(p.headshot)} alt={p.name} draggable={false} />}<i className="slot" /><div className="mono">{!p.headshot && p.monogram}</div><div><b>{p.name}</b><span>{t.l(p.major)}</span><span>{t.l(p.school)}</span></div><motion.i className="sheen" style={{ background: sheen }} /></div>
           <div className="face back"><i className="slot" /><p>{t("If found, please return to a desk with too many browser tabs open.", "如有拾获，请送回一张开着太多网页的书桌。")}</p><small>{t("A personal name card, not a university ID.", "这是个人名片，并非学校证件。")}</small></div>
         </motion.div></motion.div>
     </div>

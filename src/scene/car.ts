@@ -6,6 +6,7 @@ import { DESK, VIEWS, deskPose } from "./rig";
 import type { Pose, Stage } from "./rig";
 import { wake } from "./stage";
 import { reducedNow } from "@/store/ui";
+import { asset } from "@/lib/asset";
 
 /** The brick-built car: it opens, its lamps come up, and it drives where you pull it. */
 export type CarPart = "doors" | "nose" | "cover" | "lamps";
@@ -64,7 +65,7 @@ export class Car {
   private lift = 0; private hop: { t: number; x: number; z: number; X: number; Z: number; up: number; yaw: number; turn: number } | null = null;
 
   constructor(readonly root: THREE.Object3D) {
-    const map = new THREE.TextureLoader().load("/img/car-shadow.webp", () => wake.fn()); map.anisotropy = 4;
+    const map = new THREE.TextureLoader().load(asset("/img/car-shadow.webp"), () => wake.fn()); map.anisotropy = 4;
     // a pool of shade that travels with the car; multiplied, so it darkens whatever desk is under it
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       uniforms: { map: { value: map }, shade: { value: new THREE.Color("#8d9099") } }, vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",

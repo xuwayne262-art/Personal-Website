@@ -2,11 +2,12 @@
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { site } from "@/config/site";
 import { Ctx } from "@/os/ctx";
+import { asset } from "@/lib/asset";
 
 /** The small round picture: the photo when there is one, the monogram when there is not. */
 export function Avatar() {
   const { avatar, monogram } = site.person;
-  return <span className="wx" aria-hidden="true">{avatar ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={avatar} alt="" draggable={false} /> : monogram}</span>;
+  return <span className="wx" aria-hidden="true">{avatar ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={asset(avatar)} alt="" draggable={false} /> : monogram}</span>;
 }
 
 /** Live width of an app's own window, so a small floating window behaves like a phone. */

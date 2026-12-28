@@ -9,6 +9,7 @@ import type { AppProps } from "@/os/registry";
 import { PlansDemo } from "./PlansDemo";
 import { CaseStudy } from "./CaseStudy";
 import { useSize } from "./ui";
+import { asset } from "@/lib/asset";
 
 type Page = { kind: "live" | "demo" | "case" | "start" } | { kind: "article"; url: string; title: string; source: string };
 interface Tab { id: number; past: Page[]; page: Page; next: Page[]; key: number }
@@ -58,7 +59,7 @@ export default function Safari({ params, host: device }: AppProps) {
   );
 }
 
-function Fav({ k = "live", big }: { k?: Page["kind"]; big?: boolean }) { return k === "article" || k === "start" ? <BookOpen className="fav" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img className="fav" data-big={big} src="/img/ucsdplans.png" alt="" />; }
+function Fav({ k = "live", big }: { k?: Page["kind"]; big?: boolean }) { return k === "article" || k === "start" ? <BookOpen className="fav" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img className="fav" data-big={big} src={asset("/img/ucsdplans.png")} alt="" />; }
 
 function View({ page, go, onLoad, mobile }: { page: Page; go: (p: Page) => void; onLoad: () => void; mobile: boolean }) {
   const t = useT();
@@ -73,9 +74,9 @@ function View({ page, go, onLoad, mobile }: { page: Page; go: (p: Page) => void;
 function Live({ onLoad, go, mobile }: { onLoad: () => void; go: (p: Page) => void; mobile: boolean }) {
   const t = useT(), [state, setState] = useState<"wait" | "ok" | "no">("wait"), [tip, setTip] = useState(true), done = useRef(false);
   useEffect(() => { let live = true; fetch("/api/embed").then((r) => r.json()).then((j) => { if (live && (j.allowed === false || j.reachable === false)) { setState("no"); onLoad(); } }).catch(() => {}); const id = setTimeout(() => { if (live && !done.current) { setState("no"); onLoad(); } }, 14000); return () => { live = false; clearTimeout(id); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (state === "no") return <div className="sf-off">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/files/ucsdplans-home.webp" alt={t("The UCSDPlans home page", "UCSDPlans 首页")} /><div><b>{t("The live site did not load here", "网站未能在此加载")}</b><p>{t("This is a picture of its home page. You can try the working demo, or open the real thing.", "这是首页截图。你可以体验可用的演示，或直接打开网站。")}</p><button className="btn pri" onClick={() => go({ kind: "demo" })}>{t("Try the demo", "体验演示")}</button><button className="btn" onClick={() => go({ kind: "case" })}>{t("Case study", "案例介绍")}</button><a className="btn" href={site.links.ucsdplans} target="_blank" rel="noreferrer">{t("Open ucsdplans.com", "打开 ucsdplans.com")}</a></div></div>;
+  if (state === "no") return <div className="sf-off">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/files/ucsdplans-home.webp")} alt={t("The UCSDPlans home page", "UCSDPlans 首页")} /><div><b>{t("The live site did not load here", "网站未能在此加载")}</b><p>{t("This is a picture of its home page. You can try the working demo, or open the real thing.", "这是首页截图。你可以体验可用的演示，或直接打开网站。")}</p><button className="btn pri" onClick={() => go({ kind: "demo" })}>{t("Try the demo", "体验演示")}</button><button className="btn" onClick={() => go({ kind: "case" })}>{t("Case study", "案例介绍")}</button><a className="btn" href={site.links.ucsdplans} target="_blank" rel="noreferrer">{t("Open ucsdplans.com", "打开 ucsdplans.com")}</a></div></div>;
   return <>
-    {state === "wait" && <div className="sf-blank">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/ucsdplans.png" alt="" width={56} /></div>}
+    {state === "wait" && <div className="sf-blank">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/img/ucsdplans.png")} alt="" width={56} /></div>}
     <iframe title="UCSDPlans" src={site.links.ucsdplans} loading="eager" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => { done.current = true; setState("ok"); onLoad(); }} />
     {state === "ok" && tip && <div className="sf-tip glass"><span>{mobile ? t("This is the live site.", "这是实时网站。") : t("This is the live site. Sign-in only works on ucsdplans.com itself.", "这是实时网站。登录功能仅在 ucsdplans.com 上可用。")}</span><button onClick={() => go({ kind: "case" })}>{t("Case study", "案例介绍")}</button><a href={site.links.ucsdplans} target="_blank" rel="noreferrer">{t("Open", "打开")}</a><button aria-label={t("Dismiss", "关闭")} onClick={() => setTip(false)}><X /></button></div>}
   </>;
