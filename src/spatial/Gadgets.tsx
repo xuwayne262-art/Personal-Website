@@ -9,6 +9,7 @@ import { osStores } from "@/store/os";
 import { alone, useT, useUI, type Gadget } from "@/store/ui";
 import { AudioPanel } from "./AudioPanel";
 import { Panel } from "./Panel";
+import { asset } from "@/lib/asset";
 
 interface Slot { x: number; y: number; w: number; h: number; folded?: boolean }
 const BAR = 78, CTL = 54, FOLD = 46;
@@ -47,7 +48,7 @@ export function Gadgets({ stage, onDisconnect }: { stage: Stage; onDisconnect: (
     {open.includes("market") && <Panel key="market" {...base("market")} className="flush" delay={focus === "market" && open.length === 1 ? 0.3 : 0} onReturn={stage.phone ? undefined : () => { osStores.ipad.getState().open("stocks"); drop("market"); setFocus("ipad"); }} returnLabel={t("Open on iPad", "在 iPad 上打开")}>{shut("market")}<div className="gd-in" inert={at.market!.folded || undefined}><Guard name="Stocks"><Stocks host="space" /></Guard></div></Panel>}
     {open.includes("audio") && <Panel key="audio" {...base("audio")}>{shut("audio")}<div className="gd-in" inert={at.audio!.folded || undefined}><AudioPanel onDisconnect={onDisconnect} /></div></Panel>}
     <AnimatePresence>{open.length > 0 && !away && <motion.nav key="bar" className="gd-bar glass-lite" aria-label={t("Panels", "面板")} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.35 } }} exit={{ opacity: 0, y: 10 }}>
-      {(["market", "audio"] as Gadget[]).map((g) => <button key={g} aria-pressed={open.includes(g)} aria-label={names[g]} title={names[g]} onClick={() => pick(g)}>{g === "audio" ? <span className="app-icon gd-pods">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/img/buds.webp" alt="" draggable={false} /></span> : <AppIcon id="stocks" size={42} />}<i /></button>)}
+      {(["market", "audio"] as Gadget[]).map((g) => <button key={g} aria-pressed={open.includes(g)} aria-label={names[g]} title={names[g]} onClick={() => pick(g)}>{g === "audio" ? <span className="app-icon gd-pods">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset("/img/buds.webp")} alt="" draggable={false} /></span> : <AppIcon id="stocks" size={42} />}<i /></button>)}
     </motion.nav>}</AnimatePresence>
   </>;
 }

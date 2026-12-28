@@ -27,6 +27,8 @@ const PIVOT: Record<string, [number, number, number]> = {
   door_l: [3.68, 1.76, -5.11], door_r: [3.68, 1.76, 5.29], cover: [-3.52, 7.76, 0.09], nose: [12.48, 1.68, 0.09], lamp_0: [10.08, 4.24, 4.89], lamp_1: [10.08, 4.24, -4.71],
   wheel_0: [7.28, 2.16, 5.53], wheel_1: [7.28, 2.16, -5.35], wheel_2: [-8.72, 2.16, -5.35], wheel_3: [-8.72, 2.16, 5.53],
 };
+/** This many of its twelve corners out of sight, and nobody would find it again. */
+const LOST = 7;
 const HALF = { l: 13.7, w: 7.1 }, AXLE = 8, WHEEL = 1.55;
 
 interface Foot { x: number; z: number; yaw: number; hx: number; hz: number; top?: number }
@@ -63,6 +65,7 @@ export class Car {
   private feet: Foot[] = []; private edge: [number, number, number][] = []; private roll = 0; private steer = 0; private stage: Stage | null = null;
   private solids: { inv: THREE.Matrix4; b: number[] }[] = [];
   private pull: { hx: number; hz: number; tx: number; tz: number; vx: number; vz: number; side: 1 | -1 | 0; held: boolean; ox: number; oz: number; gx: number; gz: number } | null = null;
+  private home: { x: number; z: number; yaw: number } | null = null; private seen = { x: 0, z: 0, yaw: 0 };
   private hop: { t: number; x: number; z: number; X: number; Z: number; up: number; yaw: number; turn: number } | null = null;
 
   constructor(readonly root: THREE.Object3D) {
@@ -94,7 +97,7 @@ export class Car {
 
   /** Back to its place in this layout, with fresh knowledge of what stands around it. */
   reset(s: Stage) {
-    const c = layoutOf(s.layout).car; this.stage = s; if (!c) return; Object.assign(this, { x: c.pos[0], z: c.pos[2], yaw: c.yaw * rad, k: c.scale }); this.pull = null; this.hop = null; this.lift = 0; this.steer = 0;
+    const c = layoutOf(s.layout).car, moved = this.stage?.layout === s.layout && this.home !== null; this.stage = s; if (!c) return; const home = { x: c.pos[0], z: c.pos[2], yaw: c.yaw * rad }; if (!moved) Object.assign(this, home, { k: c.scale }); this.home = home; this.pull = null; this.hop = null; this.lift = 0; this.steer = 0;
     this.feet = Object.entries(layoutOf(s.layout)).flatMap(([n, q]) => { if (n === "car" || !FEET[n]) return []; const y = q.yaw * rad, f = ax(y); return FEET[n](q).map(([hx, hz, ox, oz]) => ({ x: q.pos[0] + (f[0] * ox + f[2] * oz) * q.scale, z: q.pos[2] + (f[1] * ox + f[3] * oz) * q.scale, yaw: y, hx: hx * q.scale, hz: hz * q.scale, top: TOP[n](q) * q.scale })); });
     this.solids = Object.entries(place(s.layout)).flatMap(([n, m]) => (SOLID[n] ? [{ inv: m.clone().invert(), b: SOLID[n] }] : []));
     // the part of the desk that is on screen, as four lines the car stays inside
@@ -103,6 +106,8 @@ export class Car {
     const bl = hit(-0.97, -0.9), br = hit(0.97, -0.9), ml = hit(-0.97, -0.2), mr = hit(0.97, -0.2);
     const line = (a: number[], b: number[]): [number, number, number] => { const nx = b[1] - a[1], nz = a[0] - b[0], l = Math.hypot(nx, nz), g = (ml[0] + mr[0]) / 2 * nx + (ml[1] + mr[1]) / 2 * nz - (a[0] * nx + a[1] * nz) < 0 ? -1 : 1; return [(nx / l) * g, (nz / l) * g, ((a[0] * nx + a[1] * nz) / l) * g]; };
     this.edge = [line(bl, ml), line(br, mr), [0, -1, -bl[1]], [0, 1, cz - d / 2 + d * 0.06]];
+    // the window changed size around it: it stays where it was driven, as long as that is still on the desk and in view
+    if (moved && (!this.settle() || this.hidden(P.pos) >= LOST)) Object.assign(this, home); this.seen = { x: this.x, z: this.z, yaw: this.yaw };
     this.write();
   }
 
@@ -134,8 +139,15 @@ export class Car {
   }
   private fly(dt: number) {
     const h = this.hop!, p = this.pull; h.t = reducedNow() ? 1 : Math.min(1, h.t + dt / (0.55 + h.up * 0.016)); const s = (a: number, b: number) => THREE.MathUtils.smoothstep(h.t, a, b), e = s(0.18, 0.82); this.x = h.x + (h.X - h.x) * e; this.z = h.z + (h.Z - h.z) * e; this.yaw = h.yaw + h.turn * e; this.lift = h.up * s(0, 0.36) * (1 - s(0.64, 1)); this.steer *= Math.exp(-dt * 8);
-    if (h.t >= 1) { this.hop = null; this.lift = 0; if (p?.held) { p.ox = p.tx; p.oz = p.tz; p.gx = this.x - p.tx; p.gz = this.z - p.tz; p.side = 0; } else this.pull = null; }
+    if (h.t >= 1) { this.hop = null; this.lift = 0; if (p?.held) { p.ox = p.tx; p.oz = p.tz; p.gx = this.x - p.tx; p.gz = this.z - p.tz; p.side = 0; } else if (p) { this.pull = null; this.rest(); } }
     return true;
+  }
+  /** Come to a stop. Left behind the iPad, where nobody would see it, it hops back to where it last stood in view. */
+  private rest() {
+    if (!this.stage || this.hidden(deskPose(this.stage).pos) < LOST) { this.seen = { x: this.x, z: this.z, yaw: this.yaw }; return false; }
+    const { x, z, yaw } = this.seen, dx = x - this.x, dz = z - this.z, n = Math.ceil(Math.hypot(dx, dz) / 1.5); if (!n) return false;
+    let up = 0; for (let i = 1; i < n; i++) for (const o of this.feet) if (push({ ...this.foot(), x: this.x + (dx * i) / n, z: this.z + (dz * i) / n }, o)) up = Math.max(up, o.top!);
+    this.hop = { t: 0, x: this.x, z: this.z, X: x, Z: z, yaw: this.yaw, turn: wrap(yaw - this.yaw), up: up + 3 }; return true;
   }
   private drive(dt: number) {
     if (this.over()) return this.fly(dt); const p = this.pull!; const A = (AXLE + 3) * this.k;
@@ -144,7 +156,7 @@ export class Car {
     // pulled by whichever end leads: nose first, or tail first when you draw it backwards
     const along = (mx * f[0] + mz * f[1]) / (Math.hypot(mx, mz) || 1);
     if (Math.hypot(mx, mz) > 0.02) { if (!p.side) p.side = along >= -0.2 ? 1 : -1; else if (along * p.side < -0.35) p.side = -p.side as 1 | -1; }
-    if (!p.side) { if (!p.held) this.pull = null; return p.held; }
+    if (!p.side) { if (p.held) return true; this.pull = null; return this.rest(); }
     const g = 1 - Math.exp(-dt * 13), sx = mx * g, sz = mz * g, was = { x: this.x, z: this.z, yaw: this.yaw }; p.ox += sx; p.oz += sz;
     const s = p.side, hx = this.x + f[0] * A * s + sx, hz = this.z + f[1] * A * s + sz, rx = this.x - f[0] * A * s, rz = this.z - f[1] * A * s;
     const l = Math.hypot(hx - rx, hz - rz) || 1, dx = (hx - rx) / l, dz = (hz - rz) / l;
@@ -154,7 +166,7 @@ export class Car {
     const ex = this.x - (hx - dx * A), ez = this.z - (hz - dz * A); if (Math.hypot(ex, ez) > 1e-3 && !p.held) { p.vx *= 0.6; p.vz *= 0.6; }
     f = ax(this.yaw); const ds = (this.x - was.x) * f[0] + (this.z - was.z) * f[1], dy = wrap(this.yaw - was.yaw);
     this.roll -= ds / (WHEEL * this.k); const goal = Math.abs(ds) > 1e-4 ? clamp(Math.atan((16 * this.k * dy) / ds), -0.6, 0.6) : this.steer; this.steer += (goal - this.steer) * (1 - Math.exp(-dt * 12));
-    if (!p.held && Math.hypot(p.vx, p.vz) < 0.25 && Math.hypot(p.tx - p.ox, p.tz - p.oz) < 0.02) { this.pull = null; return false; }
+    if (!p.held && Math.hypot(p.vx, p.vz) < 0.25 && Math.hypot(p.tx - p.ox, p.tz - p.oz) < 0.02) { this.pull = null; return this.rest(); }
     return true;
   }
 

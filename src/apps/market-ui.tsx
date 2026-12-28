@@ -13,8 +13,9 @@ export const tvHas = (s: string) => company(s).exchange !== "KRX";
 export const tvLink = (s: string) => `https://www.tradingview.com/symbols/${tv(s).replace(":", "-")}/`;
 
 export function useStatusText(symbol: string) {
-  const now = useNow(), t = useT(); if (!now) return { open: false, text: "" }; const s = marketState(company(symbol).exchange, now);
-  return { open: s.open, text: s.open ? t("Market open", "交易中") : s.label === "pre" ? t("Opens today", "今日待开盘") : t("Market closed", "已收盘") };
+  const now = useNow(), t = useT(); if (!now) return { open: false, text: "", short: "" }; const x = company(symbol).exchange, s = marketState(x, now), kr = x === "KRX";
+  return { open: s.open, short: s.open ? t("Open", "交易中") : s.label === "pre" ? (kr ? t("Opens 9:00 AM Seoul", "首尔 9:00 开盘") : t("Opens 9:30 AM ET", "纽约 9:30 开盘")) : t("Closed", "休市"),
+    text: s.open ? t("Regular session open", "常规时段交易中") : s.label === "pre" ? (kr ? t("Regular session opens 9:00 AM in Seoul", "常规时段首尔时间 9:00 开盘") : t("Regular session opens 9:30 AM in New York", "常规时段纽约时间 9:30 开盘")) : t("Regular session closed", "常规时段休市") };
 }
 
 /** A line chart drawn from real points only. Hover or drag for the crosshair; drag with two fingers for a span. */
@@ -53,14 +54,14 @@ const nice = (x: number) => { const e = Math.pow(10, Math.floor(Math.log10(x || 
 export const TradingView = memo(function TradingView({ symbol, dark, compact = false }: { symbol: string; dark: boolean; compact?: boolean }) {
   const ref = useRef<HTMLDivElement>(null), t = useT(), [state, setState] = useState<"loading" | "ok" | "bad">("loading");
   useEffect(() => {
-    const e = ref.current!; setState("loading"); e.innerHTML = ""; const box = document.createElement("div"); box.className = "tradingview-widget-container__widget"; box.style.height = "100%"; const s = document.createElement("script");
+    const e = document.createElement("div"); e.className = "tradingview-widget-container"; ref.current!.replaceChildren(e); setState("loading"); const box = document.createElement("div"); box.className = "tradingview-widget-container__widget"; box.style.height = "100%"; const s = document.createElement("script");
     s.src = "https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js"; s.async = true;
     s.textContent = JSON.stringify({ symbols: [[company(symbol).name, `${tv(symbol)}|1D`]], chartOnly: false, width: "100%", height: "100%", autosize: true, locale: t.lang === "zh" ? "zh_CN" : "en", colorTheme: dark ? "dark" : "light", isTransparent: true, showVolume: false, showMA: false, hideDateRanges: compact, hideMarketStatus: false, hideSymbolLogo: true, scalePosition: compact ? "no" : "right", scaleMode: "Normal", fontFamily: "-apple-system, BlinkMacSystemFont, Inter, sans-serif", fontSize: compact ? "12" : "11", noTimeScale: compact, valuesTracking: "1", changeMode: "price-and-percent", chartType: "area", lineWidth: 2, lineType: 0, dateRanges: ["1d|5", "1w|30", "1m|60", "3m|1D", "12m|1D", "60m|1W", "all|1M"] });
     s.onerror = () => setState("bad"); e.append(box, s);
     const seen = new MutationObserver(() => { const f = e.querySelector("iframe"); if (f) { f.title = `${company(symbol).name} — TradingView`; f.addEventListener("load", () => setState("ok")); seen.disconnect(); } }); seen.observe(e, { childList: true, subtree: true }); const bail = setTimeout(() => setState((x) => (x === "loading" ? "bad" : x)), 12000);
-    return () => { seen.disconnect(); clearTimeout(bail); e.innerHTML = ""; };
+    return () => { seen.disconnect(); clearTimeout(bail); if (e.querySelector("iframe")) { e.remove(); return; } e.hidden = true; document.body.append(e); s.onload = s.onerror = () => setTimeout(() => e.remove(), 3000); }; // TradingView's script looks for its own place when it lands, so a late one still gets to find it
   }, [symbol, dark, compact, t.lang]);
-  return <div className="tv" data-state={state}><div className="tradingview-widget-container" ref={ref} />{state === "bad" && <NoFeed symbol={symbol} compact={compact} />}{state === "loading" && <div className="tv-wait" aria-label={t("Loading", "加载中")} />}</div>;
+  return <div className="tv" data-state={state}><div className="tv-in" ref={ref} />{state === "bad" && <NoFeed symbol={symbol} compact={compact} />}{state === "loading" && <div className="tv-wait" aria-label={t("Loading", "加载中")} />}</div>;
 });
 
 /** What a screen says when there is no price to show: who, where, and whether that market is open. Never a made-up number. */
@@ -80,7 +81,7 @@ export function MiniQuote({ symbol }: { symbol: string }) {
   const q = useMarket((s) => s.quotes[symbol]), chart = useMarket((s) => s.chart[`${symbol}:1D`]), need = useMarket((s) => s.need), charts = useMarket((s) => s.charts), c = company(symbol), t = useT(), st = useStatusText(symbol);
   useEffect(() => { if (q) need(symbol, "1D"); }, [q, symbol, need, charts]);
   const ok = chart && chart !== "loading" && "points" in chart;
-  return <span className="mini"><span className="w-top"><b>{c.symbol.replace(".KS", "")}</b><small>{t(c.name, c.zh)}</small></span>{q ? <><span className="mini-line">{ok && <Line data={chart} up={q.change >= 0} currency={c.currency} axis={false} interactive={false} base={q.prev} />}</span><span className="w-big">{money(q.price, c.currency)}</span><small data-up={q.change >= 0}>{signed(q.pct)}% · {st.text}</small></> : <><span className="mini-ex">{c.exchange}</span><small className="dot" data-on={st.open}>{st.text}</small></>}</span>;
+  return <span className="mini"><span className="w-top"><b>{c.symbol.replace(".KS", "")}</b><small>{t(c.name, c.zh)}</small></span>{q ? <><span className="mini-line">{ok && <Line data={chart} up={q.change >= 0} currency={c.currency} axis={false} interactive={false} base={q.prev} />}</span><span className="w-big">{money(q.price, c.currency)}</span><small data-up={q.change >= 0}>{signed(q.pct)}% · {st.short}</small></> : <><span className="mini-ex">{c.exchange}</span><small className="dot" data-on={st.open}>{st.short}</small></>}</span>;
 }
 
 /** The interface on the physical monitor. Large type, one company, one line. */
@@ -91,7 +92,7 @@ export function MonitorScreen() {
   return (
     <div className="mon" data-theme="dark">
       <div className="mon-in" key={symbol}>
-        <header><div><b>{c.symbol.replace(".KS", "")}</b><span>{t(c.name, c.zh)}</span></div><span className="dot" data-on={st.open}>{st.text}</span></header>
+        <header><div><b>{c.symbol.replace(".KS", "")}</b><span>{t(c.name, c.zh)}</span></div><span className="dot" data-on={st.open}>{st.short}</span></header>
         {q ? <><div className="mon-px"><strong>{money(q.price, c.currency)}</strong><em data-up={up}>{signed(q.pct)}%</em><small>{c.currency}</small></div><div className="mon-line">{line && <Line data={line} up={up} currency={c.currency} axis={false} interactive={false} base={q.prev} />}</div><footer>{q.source}{q.delayed && ` · ${t("delayed", "延迟")}`}<span>{t("Updated", "更新于")} {new Date(q.at).toLocaleString(t.locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></footer></>
           : status === "none" && tvHas(symbol) ? <div className="mon-tv"><TradingView symbol={symbol} dark compact /></div>
           : <div className="mon-idle"><MonClock x={c.exchange} now={now} /><footer>{status === "loading" ? t("Connecting", "正在连接") : t("Prices unavailable", "暂无行情")}<span>{c.exchange} · {c.currency}</span></footer></div>}

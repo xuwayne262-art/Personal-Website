@@ -11,7 +11,7 @@ import { NIGHT, PAPER, REACH, deskMaterial, dusk, glow, grounded, lamplight, mat
 import lights from "./lights.json";
 import { Car, useCar } from "./car";
 import { Pencil, pad, setPencil } from "./pencil";
-import { glassRects, pods, screens, usePods, useStage, wake } from "./stage";
+import { glassRects, pods, screens, useGlass, usePods, useStage, wake } from "./stage";
 import { ROCKET_STAGES, flight, launch, makeRocket, onFlight, rocketView, useFlight, type Rocket } from "./rocket";
 import { SoftFocus } from "./softFocus";
 import { asset } from "@/lib/asset";
@@ -61,8 +61,9 @@ function World({ low }: { low: boolean }) {
     const pencil = new Pencil(g.pencil, root); setPencil(pencil);
     return { car: new Car(g.car), pencil, root, g, lid, lidIn, buds, desk, mats, plain, gain, hits, rocket: null as Rocket | null, lips: [] as THREE.BufferGeometry[], tex: {} as Partial<Record<LayoutName, THREE.Texture[]>>, stages: [] as THREE.Object3D[] };
   }, []);
-  const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, az: 0.35, el: 0.27, taz: 0.35, tel: 0.27, zoom: 1, tzoom: 1, arc: 0, was: "" as string, night: 0, room: null as null | { day: THREE.Texture; dark: THREE.WebGLRenderTarget | null }, auto: false, hover: null as Hit | null, layout: "" as string, loaded: false });
+  const st = useRef({ key: "" as string, from: null as Pose | null, p: 1, dur: 1.15, px: 0, py: 0, tx: 0, ty: 0, f: { ipad: 0, iphone: 0 }, idle: 0, slow: 0, n: 0, az: 0.35, el: 0.27, taz: 0.35, tel: 0.27, zoom: 1, tzoom: 1, arc: 0, was: "" as string, seat: "" as string, night: 0, room: null as null | { day: THREE.Texture; dark: THREE.WebGLRenderTarget | null }, auto: false, hover: null as Hit | null, layout: "" as string, loaded: false });
 
+  useEffect(() => { useGlass.setState({ on: !low }); return () => useGlass.setState({ on: false }); }, [low]);
   // studio light
   useEffect(() => { const rt = studio(gl); scene.environment = rt.texture; scene.environmentIntensity = 0.92; st.current.room = { day: rt.texture, dark: null }; wake.fn = () => invalidate(); onFlight(() => invalidate()); return () => { scene.environment = null; st.current.room?.dark?.dispose(); st.current.room = null; rt.dispose(); wake.fn = () => {}; }; }, [gl, scene, invalidate]);
   // iOS takes the context away in the background. three.js uploads its own files again, but the studio light was painted on the lost GPU: paint it again.
@@ -75,14 +76,13 @@ function World({ low }: { low: boolean }) {
   }, [gl, scene, invalidate]);
 
   // geometry
-  const fetchRocket = useRef<(() => void) | null>(null);
+  const fetchRocket = useRef<(() => Promise<void> | undefined) | null>(null);
   useEffect(() => {
     let live = true; const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
     // a phone's desk has no rocket on it, so a phone never downloads one
-    let asked = false; fetchRocket.current = () => {
-      if (asked) return; asked = true;
-      loader.load(asset("/models/rocket.glb"), (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); kit.stages = ["booster", "ship"].flatMap((n) => kit.g.rocket.getObjectByName(n) ?? []); const seen = new Set<THREE.Material>(); kit.g.rocket.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial; if (m?.isMeshPhysicalMaterial && !seen.has(m)) { seen.add(m); grounded(m, REACH.rocket, 0.8, o.parent!.name === "pad" && !Object.hasOwn(m, "customProgramCacheKey")); } }); invalidate(); }, undefined, () => { asked = false; });
-    };
+    let asked: Promise<void> | undefined; fetchRocket.current = () => asked ??= new Promise((done) => {
+      loader.load(asset("/models/rocket.glb"), (r) => { if (!live) return; kit.rocket = makeRocket(r.scene, kit.g.rocket); kit.stages = ["booster", "ship"].flatMap((n) => kit.g.rocket.getObjectByName(n) ?? []); const seen = new Set<THREE.Material>(); kit.g.rocket.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial; if (m?.isMeshPhysicalMaterial && !seen.has(m)) { seen.add(m); grounded(m, REACH.rocket, 0.8, o.parent!.name === "pad" && !Object.hasOwn(m, "customProgramCacheKey")); } }); invalidate(); done(); }, undefined, () => { asked = undefined; done(); });
+    });
     loader.load(asset("/models/desk.glb"), (gltf) => {
       if (!live) return;
       for (const node of [...gltf.scene.children]) {
@@ -99,15 +99,15 @@ function World({ low }: { low: boolean }) {
       }
       st.current.loaded = true; invalidate();
       // hold the poster until the first real frame is on the glass
+      const late = new Promise((r) => setTimeout(r, 1500)), rocket = layoutOf(st.current.layout as LayoutName)?.rocket ? fetchRocket.current?.() : undefined;
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        invalidate(); setTimeout(() => live && useUI.getState().set({ ready: true }), 60);
+        invalidate(); Promise.race([Promise.resolve(rocket), late]).then(() => { invalidate(); setTimeout(() => live && useUI.getState().set({ ready: true }), 60); });
         // the car is the one object nobody has to wait for
         loader.load(asset("/models/car.glb"), (car) => {
           if (!live) return;
           kit.car.attach(car.scene, kit.mats);
           invalidate();
         }, undefined, () => {});
-        if (layoutOf(st.current.layout as LayoutName).rocket) fetchRocket.current?.();
         // compile the glass shader while nothing is moving, so the first panel opens without a hitch
         setTimeout(() => { if (!live || low) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), glassMaterial()); m.position.set(0, -50, 0); gl.compileAsync(m, cam, scene).finally(() => { m.geometry.dispose(); }); }, 900);
       }));
@@ -140,7 +140,7 @@ function World({ low }: { low: boolean }) {
     const el = gl.domElement, ray = new THREE.Raycaster(), v = new THREE.Vector2(), label = document.getElementById("hover-label");
     const pick = (e: PointerEvent) => { v.set((e.clientX / stage.vw) * 2 - 1, 1 - (e.clientY / stage.vh) * 2); ray.setFromCamera(v, cam); return (ray.intersectObjects(kit.hits.filter((h) => h.parent!.visible), false)[0]?.object.name as Hit) ?? null; };
     const show = (h: Hit | null, e?: PointerEvent) => {
-      const s = st.current; if (label) { if (h && e?.pointerType === "mouse") { label.textContent = LABEL[h][usePrefs.getState().lang === "zh" ? 1 : 0]; label.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; } label.dataset.on = String(!!h && e?.pointerType === "mouse"); }
+      const s = st.current; if (label) { if (h && e?.pointerType === "mouse") { label.textContent = LABEL[h][usePrefs.getState().lang === "zh" ? 1 : 0]; label.style.transform = `translate(${Math.min(e.clientX, stage.vw - label.offsetWidth - 22)}px,${Math.min(e.clientY, stage.vh - 52)}px)`; } label.dataset.on = String(!!h && e?.pointerType === "mouse"); }
       if (s.hover !== h) { s.hover = h; el.style.cursor = h ? "pointer" : "default"; }
     };
     const move = (e: PointerEvent) => {
@@ -164,14 +164,15 @@ function World({ low }: { low: boolean }) {
     const nib = (e: PointerEvent) => {
       if (!writing()) return; const all = e.type === "pointermove" && pen === e.pointerId ? (e.getCoalescedEvents?.() ?? []) : []; for (const q of all.length ? all : [e]) { const g = ground(q, 0); if (g) { if (pen === e.pointerId) kit.pencil.draw(g.x, g.z, force(e)); else if (pen < 0) kit.pencil.over(g.x, g.z); } }
     };
-    const pd = (e: PointerEvent) => { if (writing()) { if (pen < 0 && e.button === 0) { const g = ground(e, 0); if (g) { pen = e.pointerId; el.setPointerCapture(pen); kit.pencil.press(g.x, g.z, force(e)); } } return; } fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size > 1) { down = null; if (turn) turn.vx = 0; return; } if (useUI.getState().focus === "desk" && pick(e) === "car") { drive = { id: e.pointerId, on: false, t: e.timeStamp }; el.setPointerCapture(e.pointerId); } down = { x: e.clientX, y: e.clientY }; if (useUI.getState().focus === "car") { turn = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, t: e.timeStamp }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; } };
+    const pd = (e: PointerEvent) => { if (e.button > 0) return; if (writing()) { if (pen < 0 && e.button === 0) { const g = ground(e, 0); if (g) { pen = e.pointerId; el.setPointerCapture(pen); kit.pencil.press(g.x, g.z, force(e)); } } return; } fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size > 1) { down = null; if (turn) turn.vx = 0; return; } if (useUI.getState().focus === "desk" && pick(e) === "car") { drive = { id: e.pointerId, on: false, t: e.timeStamp }; el.setPointerCapture(e.pointerId); } down = { x: e.clientX, y: e.clientY }; if (useUI.getState().focus === "car") { turn = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, t: e.timeStamp }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; } };
     const pull = (e: PointerEvent) => { nib(e); steer(e); const f = fingers.get(e.pointerId); if (f) { const was = fingers.size === 2 ? spread() : 0; f.x = e.clientX; f.y = e.clientY; if (fingers.size === 2) { if (was && useUI.getState().focus === "car") zoom(spread() / was); if (turn) { turn.x = e.clientX; turn.y = e.clientY; } return; } } if (!turn || e.pointerId !== turn.id) return; const k = 4.4 / Math.min(stage.vw, 900), dx = (e.clientX - turn.x) * k, dt = Math.max(1, e.timeStamp - turn.t); turn.vx = turn.vx * 0.5 + (dx / dt) * 0.5; swing(dx, (e.clientY - turn.y) * k * 0.6); turn.x = e.clientX; turn.y = e.clientY; turn.t = e.timeStamp; };
     const drop = (e: PointerEvent) => { if (pen === e.pointerId) { pen = -1; kit.pencil.up(); } fingers.delete(e.pointerId); if (drive?.id === e.pointerId) { if (drive.on) { kit.car.release(e.timeStamp - drive.t > 90); down = null; el.style.cursor = "default"; } drive = null; } if (turn && e.pointerId === turn.id) { if (e.timeStamp - turn.t < 60) swing(turn.vx * 190, 0); turn = null; el.style.cursor = "grab"; } };
     const keys = (e: KeyboardEvent) => { if (useUI.getState().focus !== "car") return; const d = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.14], ArrowDown: [0, -0.14] }[e.key]; if (d) { e.preventDefault(); swing(d[0], d[1]); } };
     const pu = (e: PointerEvent) => {
-      if (writing() || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return; const h = pick(e), ui = useUI.getState(); show(null);
+      if (e.button > 0 || writing() || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return; const h = pick(e), ui = useUI.getState(); show(null);
       if (ui.focus === "car") { const p = kit.car.partAt(ray); if (p) { if (p !== "body") useCar.getState().toggle(p); return; } }
-      if (!h) { if (ui.focus !== "desk") ui.setFocus("desk"); return; }
+      if (!h && ui.focus === "desk") return; if (e.pointerType !== "mouse") swallow();
+      if (!h) { ui.setFocus("desk"); return; }
       if (h === "rocket" && ui.focus === "rocket") { launch(); return; }
       ui.setFocus(h === "monitor" ? "market" : h);
     };
@@ -207,7 +208,7 @@ function World({ low }: { low: boolean }) {
     if (Math.abs(s.tx - s.px) + Math.abs(s.ty - s.py) > 0.002 && ui.focus === "desk") busy = true;
     const key = ui.focus + stage.layout + stage.vw + "x" + stage.vh;
     if (s.key !== key) {
-      const resized = s.key && !s.key.startsWith(ui.focus + stage.layout) ? false : true;
+      const resized = !s.key || s.was === ui.focus || s.seat !== stage.layout; s.seat = stage.layout;
       s.from = s.key ? { pos: cam.position.clone(), quat: cam.quaternion.clone() } : null; s.p = !s.from || resized || reduced ? 1 : 0; s.key = key;
       // straight from one device to the other: lean back a little on the way, so both are in view as they trade places
       const dev = (f: string) => f === "ipad" || f === "iphone"; s.arc = s.p === 0 && dev(ui.focus) && dev(s.was) && s.was !== ui.focus ? 1 : 0; s.was = ui.focus;
@@ -287,6 +288,11 @@ function rod(i: number, m: THREE.Matrix4, axis: 0 | 1, from: number, to: number,
   ring.set((far + r * k + 1) ** 2, on * near);
 }
 
+/** The tap that moved the camera ends in a click, which would land on whatever has just appeared under the finger. Let that one go. */
+function swallow() {
+  const stop = (e: Event) => { e.stopPropagation(); e.preventDefault(); off(); }, off = () => { clearTimeout(id); removeEventListener("click", stop, true); }, id = setTimeout(off, 400); addEventListener("click", stop, true);
+}
+
 const tone = new THREE.Color(), eye = new THREE.Vector3(), face = new THREE.Matrix4(), turnTo = new THREE.Quaternion();
 function target(f: Focus, s: Stage, px: number, py: number, bud: THREE.Object3D): Pose {
   if (f === "ipad" || f === "iphone") return devicePose(s, f in layoutOf(s.layout) ? f : "iphone");
@@ -309,14 +315,14 @@ const M = new THREE.Matrix4(), A = new THREE.Matrix4(), B = new THREE.Matrix4();
 /** Maps an HTML element onto a physical display with a true perspective matrix. */
 function project(el: HTMLElement, d: "ipad" | "iphone" | "monitor", s: Stage, cam: THREE.PerspectiveCamera, f: number, settled: boolean, mine: boolean) {
   const fr = screenFrame(s, d); if (!fr) { el.style.display = "none"; return; }
-  const D = s.dom[d], W = lerp(D.w, D.fw, f), H = lerp(D.h, D.fh, f), far = !D.keep && !mine, w = far ? D.w : D.fw, h = far ? D.h : D.fh, radius = (SCREENS[d].r / fr.w) * D.w * (s.full && (d === "ipad" || s.phone) ? 1 - f : 1);
+  const D = s.dom[d], W = lerp(D.w, D.fw, f), H = lerp(D.h, D.fh, f), far = !D.keep && !mine, glass = far ? D.w : (D.cw ?? D.w), tall = (glass * D.h) / D.w, w = far ? D.w : D.fw, h = far ? D.h : D.fh, radius = (SCREENS[d].r / fr.w) * D.w * (s.full && (d === "ipad" || s.phone) ? 1 - f : 1);
   // a phone on its side trades its upright screen for a wide one: dip to black while the layout changes
   if (!D.keep && el.dataset.far !== String(far)) { if (el.dataset.far) el.animate([{ filter: "brightness(0)" }, { filter: "brightness(0)", offset: 0.25 }, { filter: "none" }], 520); el.dataset.far = String(far); }
   // the display is a little larger than the layout on some screens; its margin is dark, never the desk
-  if (d !== "monitor") el.style.boxShadow = `0 0 0 ${Math.ceil(5 + Math.max(0, (D.w - w) / 2, (D.h - h) / 2))}px ${el.dataset.wall === "light" ? "#dcdde1" : "#000"}`;
+  if (d !== "monitor") el.style.boxShadow = `0 0 0 ${Math.ceil(5 + Math.max(0, (glass - w) / 2, (tall - h) / 2))}px ${el.dataset.wall === "light" ? "#dcdde1" : "#000"}`;
   el.style.display = ""; el.style.width = `${w}px`; el.style.height = `${h}px`; el.style.borderRadius = `${radius}px`;
   // local display plane (px, y down) -> clip space
-  const k = fr.w / D.w, kx = D.keep ? (k * W) / w : k, ky = D.keep ? (k * H) / h : k;
+  const k = fr.w / glass, kx = D.keep ? (k * W) / w : k, ky = D.keep ? (k * H) / h : k;
   A.set(kx, 0, 0, (-w / 2) * kx, 0, -ky, 0, (h / 2) * ky, 0, 0, 1, 0, 0, 0, 0, 1);
   M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(fr.m).multiply(A);
   B.set(s.vw / 2, 0, 0, s.vw / 2, 0, -s.vh / 2, 0, s.vh / 2, 0, 0, 1, 0, 0, 0, 0, 1); M.premultiply(B);

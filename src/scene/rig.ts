@@ -8,8 +8,8 @@ export interface Stage {
   phone: boolean;
   /** Touch screens and small windows get the device's screen edge to edge; desktops see it framed by the device. */
   full: boolean;
-  /** Logical size of each device's interface: on the desk, and once focused. */
-  dom: Record<DeviceName, { w: number; h: number; fw: number; fh: number; keep: boolean }>;
+  /** Logical size of each device's interface: on the desk, and once focused. `cw` is how wide the glass is by then, where that differs. */
+  dom: Record<DeviceName, { w: number; h: number; fw: number; fh: number; keep: boolean; cw?: number }>;
 }
 
 export function measure(vw: number, vh: number, coarse: boolean): Stage {
@@ -24,11 +24,11 @@ export function measure(vw: number, vh: number, coarse: boolean): Stage {
   else { const r = framed("ipad", vw, vh, portrait), w = Math.max(r.w, 1024); ipad = { w, h: w / asp, fw: w, fh: w / asp }; }
   const P = SCREENS.iphone, pasp = P.w / P.h;
   let iphone;
-  if (phone) { const w = vw > vh ? 402 : Math.max(vw, vh * pasp); iphone = { w, h: w / pasp, fw: vw, fh: vh }; }
+  if (phone) { const w = vw > vh ? 402 : Math.max(vw, vh * pasp); iphone = { w, h: w / pasp, fw: vw, fh: vh, cw: Math.max(vw, vh * pasp) }; }
   else iphone = { w: 402, h: 402 / pasp, fw: 402, fh: 402 / pasp };
   const m = { w: 640, h: 640 * (SCREENS.monitor.h / SCREENS.monitor.w) };
   // close enough in shape: keep one layout from desk to hand and let perspective take up the slack, so nothing reflows on the way
-  const same = (d: { w: number; h: number; fw: number; fh: number }) => ({ ...d, keep: Math.abs(Math.log((d.w / d.h) / (d.fw / d.fh))) < 0.24 });
+  const same = (d: { w: number; h: number; fw: number; fh: number; cw?: number }) => ({ ...d, keep: Math.abs(Math.log((d.w / d.h) / (d.fw / d.fh))) < 0.24 });
   return { vw, vh, layout, phone, full, dom: { ipad: same(ipad), iphone: same(iphone), monitor: same({ ...m, fw: m.w, fh: m.h }) } };
 }
 

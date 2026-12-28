@@ -29,7 +29,7 @@ export const site = {
   intro: {
     en: [
       "hey, i’m wayne.",
-      "i study business economics and biology at uc san diego.",
+      "i study business economics at uc san diego, with a minor in general biology.",
       "i built ucsdplans to make choosing classes a little easier. more than 1,000 students used it within its first month.",
       "i’m interested in artificial intelligence, financial markets, and building products that solve problems i experience myself.",
       "i like to brainstorm, and i work with ai the whole way through. this website started as a conversation with it.",
@@ -37,7 +37,7 @@ export const site = {
     ],
     zh: [
       "你好，我是 Wayne。",
-      "我在加州大学圣迭戈分校读商业经济学，辅修生物学。",
+      "我在加州大学圣迭戈分校读商业经济学，辅修普通生物学。",
       "我做了 UCSDPlans，想让选课这件事简单一点。上线第一个月，就有 1,000 多名学生用过它。",
       "我对人工智能和金融市场感兴趣，也喜欢做产品，去解决自己真实遇到的问题。",
       "我喜欢头脑风暴，也习惯全程和 AI 一起工作。这个网站就是从和它的一次对话开始的。",
@@ -71,8 +71,6 @@ export const site = {
 
   github: {
     user: "xuwayne262-art",
-    /** Repositories the GitHub app leaves out. They stay as visible on github.com as they were. */
-    hidden: ["AIArchive", "triton-path-ai"],
   },
 
   /** Newest first. Shown in About Me, LinkedIn, Quick View and the résumé. An empty `to` reads "Present". */
@@ -83,8 +81,8 @@ export const site = {
       did: { en: "Supported company screening and due diligence in the semiconductor sector.", zh: "协助半导体行业的公司筛选与尽职调查。" }, skill: { en: "Information and industry research", zh: "信息研究与行业研究" } },
     { role: { en: "Research assistant", zh: "研究助理" }, org: { en: "ZheShang Securities", zh: "浙商证券" }, kind: { en: "Internship", zh: "实习" }, from: "2025-08", to: "2025-10", place: { en: "Shenzhen", zh: "深圳" },
       did: { en: "Helped keep track of clients.", zh: "协助跟进客户。" } },
-    { role: { en: "Member", zh: "队员" }, org: { en: "iGEM", zh: "iGEM 国际基因工程机器大赛" }, kind: { en: "Part-time", zh: "兼职" }, from: "2022-09", to: "2023-11", place: { en: "Paris, hybrid", zh: "巴黎，混合办公" },
-      did: { en: "Gold medalist.", zh: "获得金牌。" } },
+    { role: { en: "Member", zh: "队员" }, org: { en: "iGEM, the International Genetically Engineered Machine competition", zh: "iGEM 国际基因工程机器大赛" }, kind: { en: "Part-time", zh: "兼职" }, from: "2022-09", to: "2023-11", place: { en: "Paris, hybrid", zh: "巴黎，线上与线下结合" },
+      did: { en: "The team won a gold medal.", zh: "所在团队获得金牌。" } },
   ] as { role: L; org: L; kind: L; from: string; to: string; place: L; did: L; skill?: L }[],
 
   interests: [
@@ -129,7 +127,7 @@ export const wallpapers: { id: string; name: L; css: string }[] = [
 
 /** Shown in the Stocks app and on the desk monitor. `rotate` puts a company on the monitor. */
 export const watchlist: { symbol: string; name: string; zh: string; exchange: "NASDAQ" | "NYSE" | "KRX"; currency: "USD" | "KRW"; rotate?: boolean; about: L }[] = [
-  { symbol: "NVDA", name: "NVIDIA", zh: "英伟达", exchange: "NASDAQ", currency: "USD", rotate: true, about: { en: "Designs GPUs and the systems around them, and is the largest buyer of high-bandwidth memory.", zh: "设计 GPU 及其配套系统，也是高带宽内存最大的买家。" } },
+  { symbol: "NVDA", name: "NVIDIA", zh: "英伟达", exchange: "NASDAQ", currency: "USD", rotate: true, about: { en: "Designs GPUs and the systems around them, which use a great deal of high-bandwidth memory.", zh: "设计 GPU 及其配套系统，这些系统大量使用高带宽内存。" } },
   { symbol: "MU", name: "Micron Technology", zh: "美光科技", exchange: "NASDAQ", currency: "USD", rotate: true, about: { en: "Makes DRAM, NAND and HBM. The only one of the three large DRAM makers based in the United States.", zh: "生产 DRAM、NAND 与 HBM，是三大 DRAM 厂商中唯一的美国公司。" } },
   { symbol: "000660.KS", name: "SK hynix", zh: "SK 海力士", exchange: "KRX", currency: "KRW", rotate: true, about: { en: "Korean memory maker. Built the first HBM with AMD in 2013 and supplies it to AI accelerator makers.", zh: "韩国存储厂商。2013 年与 AMD 一起做出首款 HBM，现为 AI 加速器厂商供货。" } },
   { symbol: "005930.KS", name: "Samsung Electronics", zh: "三星电子", exchange: "KRX", currency: "KRW", rotate: true, about: { en: "Makes memory, logic chips, displays and phones, and runs a contract chip foundry.", zh: "业务涵盖存储、逻辑芯片、显示屏与手机，并经营晶圆代工。" } },

@@ -37,12 +37,12 @@ export const AppWindow = memo(function AppWindow({ win, index, count }: { win: W
 
   const setHidden = useCallback((v: boolean) => { gone.current = v; setGone(v); if (el.current) el.current.style.visibility = v ? "hidden" : "visible"; }, []);
   // while the window is out, its place on the Home Screen stays empty
-  const slot = useCallback((away: boolean) => el.current?.closest(".os")?.querySelector(`[data-icon="${win.id}"]`)?.toggleAttribute("data-away", away), [win.id]);
+  const os = useRef<Element | null>(null), slot = useCallback((away: boolean) => (os.current ??= el.current?.closest(".os") ?? null)?.querySelector(`[data-icon="${win.id}"]`)?.toggleAttribute("data-away", away), [win.id]);
   const paint = useCallback(() => {
     raf.current = 0; const e = el.current; if (!e) return; const { w: W, h: H } = box.current, p = read(mv), iy = Math.max(0, (H - p.h) / 2), ix = Math.max(0, (W - p.w) / 2);
     e.style.transform = `translate3d(${p.cx - W / 2}px,${p.cy - H / 2}px,0) scale(${p.s})`; e.style.clipPath = `inset(${iy}px ${ix}px round ${Math.max(0, p.r)}px)`; e.style.opacity = String(p.o);
     e.style.setProperty("--r", `${Math.max(0, p.r)}px`);
-    if (ic.current) { const k = Math.max(p.w, p.h) / 60; ic.current.style.transform = `translate(-50%,-50%) scale(${k})`; ic.current.style.opacity = String(p.icon); ic.current.style.visibility = p.icon > 0.004 ? "visible" : "hidden"; }
+    if (ic.current) { const k = Math.max(p.w, p.h) / 60; ic.current.style.transform = `translate(-50%,-50%) scale(${k})`; ic.current.style.opacity = String(p.icon); ic.current.style.visibility = p.icon > 0.004 ? "inherit" : "hidden"; }
   }, [mv]);
   const queue = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(paint); }, [paint]);
   for (const k of KEYS) useMotionValueEvent(mv[k], "change", queue); // eslint-disable-line react-hooks/rules-of-hooks
@@ -105,20 +105,20 @@ export const AppWindow = memo(function AppWindow({ win, index, count }: { win: W
   const float = win.mode === "float";
   const startMove = (e: React.PointerEvent) => {
     if (kind !== "ipad" || sw || (e.target as HTMLElement).closest("button,a,input,textarea,select,[data-nodrag]") || !(e.target as HTMLElement).closest("[data-drag]")) return;
-    use.getState().raise(win.id); const p0 = local(d, e.clientX, e.clientY); let r = rect, lifted = float, base = { x: rect.x, y: rect.y }, moved = false; const id = e.pointerId;
+    document.body.toggleAttribute("data-dragging", true); use.getState().raise(win.id); const p0 = local(d, e.clientX, e.clientY); let r = rect, lifted = float, base = { x: rect.x, y: rect.y }, moved = false; const id = e.pointerId;
     const mm = (m: PointerEvent) => {
-      if (m.pointerId !== id) return; const p = local(d, m.clientX, m.clientY), dx = p.x - p0.x, dy = p.y - p0.y; if (!moved && Math.hypot(dx, dy) < 6) return; moved = true;
+      if (m.pointerId !== id) return; if (!m.buttons) { up(m); return; } const p = local(d, m.clientX, m.clientY), dx = p.x - p0.x, dy = p.y - p0.y; if (!moved && Math.hypot(dx, dy) < 6) return; moved = true;
       if (!lifted) { if (dy < 26) return; lifted = true; const w = Math.min(780, DW * 0.68), h = Math.min(620, DH * 0.7); r = { w, h, x: p.x - w * (p0.x / DW), y: Math.max(28, p.y - 24) }; base = { x: r.x - dx, y: r.y - dy }; use.getState().setMode(win.id, "float", r); return; }
       r = { ...r, x: Math.min(DW - 90, Math.max(90 - r.w, base.x + dx)), y: Math.min(DH - 70, Math.max(26, base.y + dy)) }; box.current = r;
       mv.cx.stop(); mv.cy.stop(); mv.cx.set(r.x + r.w / 2); mv.cy.set(r.y + r.h / 2);
     };
-    const up = (m: PointerEvent) => { if (m.pointerId !== id) return; removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); if (moved && lifted) use.getState().setMode(win.id, "float", r); };
+    const up = (m: PointerEvent) => { if (m.pointerId !== id) return; document.body.removeAttribute("data-dragging"); removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); if (moved && lifted) use.getState().setMode(win.id, "float", r); };
     addEventListener("pointermove", mm); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
   const startSize = (e: React.PointerEvent) => {
-    e.preventDefault(); e.stopPropagation(); use.getState().raise(win.id); const p0 = local(d, e.clientX, e.clientY), r0 = { ...rect }; let r = r0;
-    const mm = (m: PointerEvent) => { const p = local(d, m.clientX, m.clientY), w = Math.min(DW - r0.x, Math.max(360, r0.w + p.x - p0.x)), h = Math.min(DH - r0.y, Math.max(320, r0.h + p.y - p0.y)); if (w > DW - 24 && h > DH - 24 && r0.x < 40) { use.getState().setMode(win.id, "full"); return; } r = { ...r0, w, h, y: Math.max(26, r0.y) }; use.getState().setMode(win.id, "float", r); };
-    const up = () => { removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); }; addEventListener("pointermove", mm); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    e.preventDefault(); e.stopPropagation(); document.body.toggleAttribute("data-dragging", true); use.getState().raise(win.id); const p0 = local(d, e.clientX, e.clientY), r0 = { ...rect }; let r = r0;
+    const mm = (m: PointerEvent) => { if (!m.buttons) { up(); return; } const p = local(d, m.clientX, m.clientY), w = Math.min(DW - r0.x, Math.max(360, r0.w + p.x - p0.x)), h = Math.min(DH - r0.y, Math.max(320, r0.h + p.y - p0.y)); if (r0.x < 40 && r0.x + w > DW - 24 && r0.y + h > DH - 24) { use.getState().setMode(win.id, "full"); return; } r = { ...r0, w, h, y: Math.max(26, r0.y) }; use.getState().setMode(win.id, "float", r); };
+    const up = () => { document.body.removeAttribute("data-dragging"); removeEventListener("pointermove", mm); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); }; addEventListener("pointermove", mm); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
   // ---- a card in the switcher: tap to open, flick up to quit, drag to browse
   const card = (e: React.PointerEvent) => {

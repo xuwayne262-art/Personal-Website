@@ -18,15 +18,15 @@ export async function GET() {
       if (!r.ok) throw new Error(String(r.status));
       const x = parser.parse(await r.text()), raw = x?.rss?.channel?.item ?? x?.feed?.entry ?? [], items = (Array.isArray(raw) ? raw : [raw]).slice(0, 25);
       return items.map((i: Record<string, unknown>): Story | null => {
-        const link = i.link as unknown, url = https(text(link) || ((link as Record<string, string>)?.["@href"] ?? "")), title = plain(text(i.title)), at = Date.parse(text(i.pubDate) || text(i.published) || text(i.updated)), all = plain(text(i.description) || text(i.summary));
-        if (!url || !title || !Number.isFinite(at) || at > Date.now() + 3600e3) return null;
+        const link = i.link as unknown, url = https(text(link) || ((link as Record<string, string>)?.["@href"] ?? "")), title = plain(text(i.title)), at = Date.parse(text(i.pubDate) || text(i.published) || text(i.updated)), all = plain(text(i.description) || text(i.summary)).replace(/\s*The post .{3,200}? appeared first on .*$/i, "").replace(/\s*\{[a-z]+\}/gi, "").trim();
+        if (!url || !title || !Number.isFinite(at) || at > Date.now() + 864e5 || /\/(iplayer|sounds)\//.test(url)) return null;
         const m = [i["media:thumbnail"], i["media:content"], i.enclosure].flat().find((q) => (q as Record<string, string>)?.["@url"] && !/\.(mp3|mp4|m4a)/.test((q as Record<string, string>)["@url"])) as Record<string, string> | undefined;
         const topics = new Set<Topic>([f.topic]); for (const [k, re] of Object.entries(keywords)) if (re!.test(title)) topics.add(k as Topic);
-        return { id: url, title, url, source: f.source, at, summary: all.length > 190 ? all.slice(0, 190).replace(/\s\S*$/, "") + "…" : all, image: m ? https(m["@url"]) || undefined : undefined, topics: [...topics], company: f.company };
+        return { id: url, title, url, source: f.source, at: Math.min(at, Date.now()), summary: all.length > 190 ? all.slice(0, 190).replace(/\s\S*$/, "") + "…" : all, image: m ? https(m["@url"]) || undefined : undefined, topics: [...topics], company: f.company };
       }).filter(Boolean) as Story[];
     } catch { failed.push(f.source); return []; }
   }));
   // same story filed twice, or one feed crowding out the rest
-  const seen = new Set<string>(), stories = lists.flat().sort((a, b) => b.at - a.at).filter((s) => { const k = s.title.toLowerCase().replace(/\W+/g, ""); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 120);
+  const seen = new Set<string>(), stories = lists.flat().sort((a, b) => b.at - a.at).filter((s) => { const k = s.title.toLowerCase().replace(/\W+/g, ""), u = s.url.replace(/[?#].*$/, ""); if (seen.has(k) || seen.has(u)) return false; seen.add(k).add(u); return true; }).slice(0, 120);
   return NextResponse.json({ stories, failed, at: Date.now() }, { status: stories.length ? 200 : 502, headers: { "Cache-Control": stories.length ? "public, s-maxage=900, stale-while-revalidate=3600" : "no-store" } });
 }

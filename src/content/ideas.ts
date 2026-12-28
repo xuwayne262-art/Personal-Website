@@ -32,9 +32,9 @@ export const aiLead: L = {
 };
 export const aiHabits: { h: L; p: L }[] = [
   { h: { en: "Start with a feeling", zh: "从感觉开始" }, p: { en: "The first request for this site was a white desk seen as if through a headset, with an iPad that really works.", zh: "这个网站最初的要求，是一张像戴着头显看到的白色书桌，上面有一台真正能用的 iPad。" } },
-  { h: { en: "Say what is off", zh: "指出哪里不对" }, p: { en: "The playlist and the AirPods looked like two things, so they became one. The car crowded its neighbours, so the desk was rearranged.", zh: "歌单和 AirPods 看起来像两样东西，于是合成了一个。小车和旁边的东西太挤，于是重新布置了桌面。" } },
+  { h: { en: "Say what is off", zh: "指出哪里不对" }, p: { en: "The playlist and the AirPods looked like two things, so they became one. The car crowded its neighbors, so the desk was rearranged.", zh: "歌单和 AirPods 看起来像两样东西，于是合成了一个。小车和旁边的东西太挤，于是重新布置了桌面。" } },
   { h: { en: "Leave room for its ideas", zh: "给它留出想象的空间" }, p: { en: "I asked for a rocket and a car you can drive. I also asked it to use its own imagination, and it came back with lights you can turn off and a pencil that draws on the desk.", zh: "我要了火箭和能开的小车，也请它发挥自己的想象力，于是有了可以关掉的灯，和能在桌上画画的笔。" } },
-  { h: { en: "Check it against something real", zh: "用真实的东西来核对" }, p: { en: "On UCSDPlans, AI reads what a student asks for. Every class it suggests is then checked against the real schedule before anything is saved.", zh: "在 UCSDPlans 里，AI 负责理解学生的需求，它建议的每门课都要先与真实课表核对，然后才会保存。" } },
+  { h: { en: "Check it against something real", zh: "用真实的东西来核对" }, p: { en: "On UCSDPlans, AI only helps read what a student asks for. The classes come from UCSD’s published schedule, and every change is checked against it before it is saved.", zh: "在 UCSDPlans 里，AI 只帮忙读懂学生的需求。课程来自 UCSD 公布的课表，每次改动都先核对，再保存。" } },
 ];
 /** Things on the desk that came out of it, with a button that goes there. */
 export const aiMade: { to: "rocket" | "car" | "pencil"; ask: L; go: L }[] = [

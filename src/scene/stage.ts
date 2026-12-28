@@ -20,6 +20,8 @@ export const usePods = create<{ state: "idle" | "playing" | "connected" | "retur
 export const wake = { fn: () => {} };
 /** Imperative per-frame registry: DOM nodes that ride on a physical screen. */
 export const screens: Partial<Record<"ipad" | "iphone" | "monitor", HTMLDivElement | null>> = {};
+/** True while the scene really draws a slab of glass behind each panel. */
+export const useGlass = create<{ on: boolean }>(() => ({ on: false }));
 export const glassRects = new Map<string, HTMLElement>();
 // used by the screenshot scripts in tools/, never in production builds
 if (process.env.NEXT_PUBLIC_TEST_HOOKS && typeof window !== "undefined") Object.assign(window, { __wx: { pods, usePods, wake, useStage } });

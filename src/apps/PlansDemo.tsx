@@ -23,7 +23,7 @@ const Badge = ({ g, big }: { g: number; big?: boolean }) => <span className="pd-
 export function PlansDemo() {
   const t = useT(), [ref, w] = useSize(), narrow = w < 760, [data, setData] = useState<Data | null>(null), [bad, setBad] = useState(false), [q, setQ] = useState(""), [sub, setSub] = useState("ECON"), [open, setOpen] = useState<string | null>(null), [sort, setSort] = useState<"code" | "grade">("code");
   const [plan, setPlan] = useState<{ k: string; s: string }[]>([]), [pane, setPane] = useState<"find" | "week">("find"), [pref, setPref] = useState<"late" | "days">("late"), [said, setSaid] = useState("");
-  useEffect(() => { (memo ??= fetch("/data/courses.json").then((r) => r.json())).then(setData).catch(() => { memo = null; setBad(true); }); }, []);
+  useEffect(() => { (memo ??= fetch("/data/courses.json").then((r) => r.json())).then((d: Data) => ({ ...d, courses: d.courses.map((c) => ({ ...c, t: c.t.replace(/\s*\(\d+\)\s*Tags:.*$/i, "") })) })).then(setData).catch(() => { memo = null; setBad(true); }); }, []);
   const by = useMemo(() => new Map(data?.courses.map((c) => [c.k, c])), [data]);
   const list = useMemo(() => {
     if (!data) return []; const s = q.trim().toLowerCase().replace(/\s+/g, " "), tight = s.replace(/\s/g, "");
@@ -72,9 +72,9 @@ function Detail({ c, back, toggle, plan }: { c: Course; back: () => void; toggle
   return (
     <div className="pd-detail">
       <button className="nav-back" onClick={back}><ChevronLeft />{t("Courses", "课程")}</button>
-      <div className="pd-dh"><Badge g={c.g} big /><div><b>{c.k}</b> <span>{c.u} {t("units", "学分")}</span><h2>{c.t}</h2></div></div>
+      <div className="pd-dh"><Badge g={c.g} big /><div><b>{c.k}</b> {c.u && <span>{c.u} {t("units", "学分")}</span>}<h2>{c.t}</h2></div></div>
       <p>{t("Historical average", "历史平均")} <b>{c.g.toFixed(2)} GPA</b>, {c.n} {t("graded terms", "个计分学期")}</p>{c.d && <p className="pd-desc">{c.d}{c.d.length >= 420 && "…"}</p>}{c.p && <p className="pd-pre"><b>{t("Prerequisites", "先修要求")}</b> {c.p}</p>}
-      {c.m && <><h3>{t("Grade distribution", "成绩分布")}</h3><div className="pd-dist" role="img" aria-label={["A", "B", "C", "D", "F"].map((l, i) => `${l} ${m[i]}%`).join(", ")}>{["A", "B", "C", "D", "F"].map((l, i) => <div key={l}><span>{Math.round(m[i])}%</span><i style={{ height: `${(m[i] / top) * 100}%` }} /><b>{l}</b></div>)}</div></>}
+      {c.m && <><h3>{t("Grade distribution", "成绩分布")}</h3><div className="pd-dist" role="img" aria-label={["A", "B", "C", "D", "F"].map((l, i) => `${l} ${m[i]}%`).join(", ")}>{["A", "B", "C", "D", "F"].map((l, i) => <div key={l}><span>{Math.round(m[i])}%</span><i style={{ height: Math.round((m[i] / top) * 80) }} /><b>{l}</b></div>)}</div></>}
       {c.h.length > 2 && <><h3>{t("Average by term", "各学期平均")}</h3><svg className="pd-trend" viewBox="0 0 300 70" role="img" aria-label={c.h.map((x) => `${x[0]} ${x[1]}`).join(", ")}><path d={c.h.map((x, i) => `${i ? "L" : "M"}${10 + (i / (c.h.length - 1)) * 280} ${52 - ((x[1] - lo) / (hi - lo)) * 42}`).join("")} />{c.h.map((x, i) => <circle key={i} cx={10 + (i / (c.h.length - 1)) * 280} cy={52 - ((x[1] - lo) / (hi - lo)) * 42} r="2.500" />)}<text x="10" y="67">{c.h[0][0]}</text><text x="290" y="67" textAnchor="end">{c.h.at(-1)![0]}</text></svg></>}
       <h3>{t("Winter 2027 lectures", "2027 冬季讲座")}</h3><ul className="pd-secs">{c.s.map((s) => { const on = plan.some((p) => p.k === c.k && p.s === s[0]); return <li key={s[0]}><button aria-pressed={on} onClick={() => toggle(c, s)}><span><b>{when(s)}</b><small>{s[1] || t("Instructor not listed", "教师未公布")} · {s[3]}/{s[4]} {t("enrolled", "已选")}</small></span>{on ? <Check /> : <Plus />}</button></li>; })}</ul>
       <h3>{t("Who has taught it", "历任教师")}</h3><ul className="pd-profs">{c.i.map((p) => <li key={p[0]}><Badge g={p[1]} /><span>{p[0]}</span><small>{p[1].toFixed(2)} · {p[2]} {p[2] === 1 ? t("term", "个学期") : t("terms", "个学期")}</small></li>)}</ul>

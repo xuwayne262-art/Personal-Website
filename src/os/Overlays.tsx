@@ -48,7 +48,10 @@ export function ControlCenter() {
   );
 }
 function Slider({ name, icon, v, set }: { name: string; icon: React.ReactNode; v: number; set: (v: number) => void }) {
-  return <label className="cc-s glass"><span className="cc-fill" style={{ height: `${v * 100}%` }} /><input type="range" min="0" max="1" step="0.01" value={v} aria-label={name} onChange={(e) => set(+e.target.value)} /><i>{icon}</i></label>;
+  const put = (n: number) => set(Math.round(Math.min(1, Math.max(0, n)) * 100) / 100), at = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); put(1 - (e.clientY - r.top) / r.height); };
+  return <div className="cc-s glass" role="slider" tabIndex={0} aria-orientation="vertical" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)}
+    onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); at(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) at(e); }}
+    onKeyDown={(e) => { const d = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key]; if (d) { e.preventDefault(); put(v + d); } }}><span className="cc-fill" style={{ height: `${v * 100}%` }} /><i>{icon}</i></div>;
 }
 
 export function NotificationCenter() {
@@ -75,22 +78,27 @@ export function Spotlight() {
   const { use } = useDevice(), t = useT(), [q, setQ] = useState(""), { notes } = useNotes(), [sel, setSel] = useState(0);
   type R = { key: string; app: AppId; title: string; sub: string; p?: Record<string, string> };
   const res = useMemo<R[]>(() => {
-    const s = q.trim().toLowerCase(), hit = (...x: string[]) => x.some((v) => v.toLowerCase().includes(s)), out: R[] = [];
+    const flat = (v: string) => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), s = flat(q.trim()), hit = (...x: string[]) => x.some((v) => flat(v).includes(s)), out: R[] = [];
     for (const [id, a] of Object.entries(apps) as [AppId, (typeof apps)[AppId]][]) if (visible(id) && (!s || hit(a.name.en, a.name.zh))) out.push({ key: id, app: id, title: t.l(a.name), sub: t("App", "应用") });
     if (!s) return out;
-    if (hit("ucsdplans", "course", "选课", "case study", "案例")) out.push({ key: "p1", app: "safari", title: "UCSDPlans", sub: t.l(site.ucsdplans.tagline), p: { tab: "live" } }, { key: "p2", app: "safari", title: t("UCSDPlans case study", "UCSDPlans 案例介绍"), sub: "Safari", p: { tab: "case" } });
+    // what someone hiring would type
+    if (site.links.resume && hit("resume", "cv", "简历")) out.unshift({ key: "cv", app: "files", title: t("Résumé", "简历"), sub: "PDF", p: { file: "resume-pdf" } });
+    if (hit("email", "contact", "hire", "message", "邮箱", "联系")) out.unshift({ key: "ct", app: "mail", title: t("Write to Wayne", "写信给 Wayne"), sub: site.links.email });
+    if (hit("experience", "internship", "work", "job", "education", "school", "major", "经历", "实习", "工作", "教育", "专业")) out.unshift({ key: "ex", app: "about", title: t("Experience and education", "经历与教育"), sub: site.person.name });
+    if (hit("dark", "light", "appearance", "theme", "深色", "浅色", "外观")) out.push({ key: "s0", app: "settings", title: t("Appearance", "外观"), sub: t("Settings", "设置"), p: { page: "look" } });
+    if (hit("projects", "portfolio", "ucsdplans", "course", "选课", "case study", "案例", "项目")) out.push({ key: "p1", app: "safari", title: "UCSDPlans", sub: t.l(site.ucsdplans.tagline), p: { tab: "live" } }, { key: "p2", app: "safari", title: t("UCSDPlans case study", "UCSDPlans 案例介绍"), sub: "Safari", p: { tab: "case" } });
     if (hit("wallpaper", "墙纸")) out.push({ key: "s1", app: "settings", title: t("Wallpaper", "墙纸"), sub: t("Settings", "设置"), p: { page: "wallpaper" } });
     if (hit("language", "中文", "语言", "chinese")) out.push({ key: "s2", app: "settings", title: t("Language", "语言"), sub: t("Settings", "设置"), p: { page: "language" } });
     for (const w of watchlist) if (hit(w.symbol, w.name, w.zh)) out.push({ key: w.symbol, app: "stocks", title: t(w.name, w.zh), sub: `${w.symbol} · ${w.exchange}`, p: { symbol: w.symbol } });
     for (const n of notes ?? []) { const x = n[t.lang]; if (hit(x.title, x.body)) out.push({ key: n.id, app: "notes", title: x.title, sub: t("Note", "备忘录"), p: { note: n.id } }); }
-    for (const f of fileTree()) for (const i of f.items) if (hit(i.name.en, i.name.zh)) out.push({ key: i.id, app: "files", title: t.l(i.name), sub: t.l(f.name), p: { file: i.id } });
+    for (const f of fileTree()) for (const i of f.items) if (i.id !== "resume-pdf" && hit(i.name.en, i.name.zh)) out.push({ key: i.id, app: "files", title: t.l(i.name), sub: t.l(f.name), p: { file: i.id } });
     if (hit(...site.interests.flatMap((i) => [i.en, i.zh]), ...site.skills)) out.push({ key: "me", app: "about", title: site.person.name, sub: t("Interests and skills", "兴趣与技能") });
     return out.slice(0, 12);
   }, [q, notes, t]);
   const go = (r?: R) => { if (r) use.getState().open(r.app, r.p); };
   return (
     <Scrim label={t("Search", "搜索")}><motion.div className="spot" {...drop}>
-      <div className="spot-in glass"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.600" /><path d="m10.500 10.500 3 3" /></svg><input value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder={t("Search apps, notes, companies", "搜索应用、备忘录、公司")} aria-label={t("Search", "搜索")} onKeyDown={(e) => { if (e.key === "Enter") go(res[sel]); if (e.key === "ArrowDown") { e.preventDefault(); setSel(Math.min(res.length - 1, sel + 1)); } if (e.key === "ArrowUp") { e.preventDefault(); setSel(Math.max(0, sel - 1)); } }} /></div>
+      <div className="spot-in glass"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.600" /><path d="m10.500 10.500 3 3" /></svg><input value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder={t("Search apps, notes, companies", "搜索应用、备忘录、公司")} aria-label={t("Search", "搜索")} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(res[sel]); } if (e.key === "ArrowDown") { e.preventDefault(); setSel(Math.min(res.length - 1, sel + 1)); } if (e.key === "ArrowUp") { e.preventDefault(); setSel(Math.max(0, sel - 1)); } }} /></div>
       {!q.trim() ? <div className="spot-apps glass">{res.slice(0, 8).map((r) => <button key={r.key} onClick={() => go(r)}><AppIcon id={r.app} size={54} /><small>{r.title}</small></button>)}</div>
         : <div className="spot-res glass" role="listbox" aria-label={t("Results", "结果")}>{res.map((r, i) => <button key={r.key} role="option" aria-selected={i === sel} onClick={() => go(r)} onPointerEnter={() => setSel(i)}><AppIcon id={r.app} size={36} /><span><b>{r.title}</b><small>{r.sub}</small></span></button>)}{!res.length && <p className="nc-none">{t("No results for", "没有结果：")} “{q}”</p>}</div>}
     </motion.div></Scrim>

@@ -13,7 +13,7 @@ type Open = (id: AppId, p?: Record<string, string>) => void;
 export function NewsWidget({ open }: { open: Open }) {
   const t = useT(), { data, bad, load } = useNews(), ready = useUI((s) => s.ready);
   useEffect(() => { if (ready) load(); }, [ready, load]);
-  const list = data ? frontPage(data.stories, 1, 3) : [];
+  const list = data ? frontPage(data.stories, 1, 3, ["chips", "memory", "ai"]) : [];
   return (
     <div className="widget w-news">
       <button className="w-hd" onClick={() => open("news")}><b>{t("News", "新闻")}</b><small>{new Date().toLocaleDateString(t.locale, { weekday: "long", month: "long", day: "numeric" })}</small></button>

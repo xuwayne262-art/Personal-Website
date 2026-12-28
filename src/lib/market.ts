@@ -21,7 +21,7 @@ export const useMarket = create<M>((set, get) => ({
     fetch(`/api/market/chart?symbol=${encodeURIComponent(s)}&range=${r}`).then(async (x) => { const j = await x.json(); set({ chart: { ...get().chart, [k]: x.ok ? j : { error: j.error } } }); if (x.status === 429) setTimeout(() => { const c = { ...get().chart }; delete c[k]; set({ chart: c }); }, 61000); }).catch(() => set({ chart: { ...get().chart, [k]: { error: "offline" } } }));
   },
 }));
-/** Starts the clock once: refresh each minute, and move the monitor on every 12 seconds unless someone is choosing. */
+/** Starts the clock once: refresh each minute, and move the monitor on now and then unless someone is choosing or not looking. */
 let started = false;
 export function startMarket(busy: () => boolean) {
   if (started) return; started = true; useMarket.getState().refresh();
@@ -29,7 +29,7 @@ export function startMarket(busy: () => boolean) {
   setInterval(() => {
     const m = useMarket.getState(); if (document.hidden || busy() || Date.now() - m.hold < 30000) return;
     const list = watchlist.filter((w) => w.rotate && (m.status === "live" ? m.quotes[w.symbol] : m.status === "none" ? w.exchange !== "KRX" : true)); if (list.length) useMarket.setState({ symbol: list[(list.findIndex((w) => w.symbol === m.symbol) + 1) % list.length].symbol });
-  }, 12000);
+  }, 45000);
 }
 export const money = (v: number, c: string) => new Intl.NumberFormat("en-US", { minimumFractionDigits: c === "KRW" ? 0 : 2, maximumFractionDigits: c === "KRW" ? 0 : 2 }).format(v);
 export const signed = (v: number, d = 2) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;

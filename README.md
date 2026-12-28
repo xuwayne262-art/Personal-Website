@@ -75,6 +75,7 @@ Do not import it into the UCSDPlans project or point the ucsdplans.com domain at
 - **Live screens.** The interfaces are ordinary HTML *behind* the canvas, matched to the 3D screens with a perspective matrix on every frame. The canvas draws only the glass reflection over them. That is why text stays sharp, links work and screen readers can read them.
 - `src/os` The iPad and iPhone systems. Each window is one set of springs, so any movement can be interrupted by another.
 - `src/spatial` The floating glass panels. A slab of refracting glass is drawn in the scene behind the HTML. "Real Glass" in Settings switches to a CSS version.
+- **Phones.** The two phone layouts leave the rocket out, so the iPhone is the main thing on the desk. An object that is missing from a layout in `layouts.json` is not shown there, and the rocket's model is not downloaded.
 - **Shadows.** Everything that stays put has its shade baked, once by day and once under the lamp (`public/img/shadow-*.webp`, `night-*.webp`). The car, the rocket's stages and the pencil move, so the desk's shader works theirs out live, from the same lamps: `src/scene/lights.json` is read by the page and by the bake. Change a lamp or a place in `layouts.json` and bake again.
 - The canvas draws only when something moves.
 - `?webgl=0` shows the version for browsers without 3D. `prefers-reduced-motion` is respected everywhere.

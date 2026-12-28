@@ -3,7 +3,7 @@ type X = "NASDAQ" | "NYSE" | "KRX";
 const US = { tz: "America/New_York", open: 570, close: 960 }, KR = { tz: "Asia/Seoul", open: 540, close: 930 };
 // Full-day closures (NYSE published calendar) and early closes at 1 pm.
 const US_OFF = new Set(["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]);
-const KR_OFF = new Set(["2026-12-25", "2026-12-31", "2027-01-01", "2027-03-01", "2027-05-05", "2027-12-31"]);
+const KR_OFF = new Set(["2026-12-25", "2026-12-31", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05", "2027-05-13", "2027-07-19", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31"]);
 export interface MarketState { open: boolean; tz: string; label: "open" | "pre" | "closed"; clock: string }
 export function marketState(x: X, now = new Date()): MarketState {
   const h = x === "KRX" ? KR : US, off = x === "KRX" ? KR_OFF : US_OFF;

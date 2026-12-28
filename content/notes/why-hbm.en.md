@@ -10,7 +10,7 @@ High-bandwidth memory narrows it by changing the shape of the problem:
 
 - **Stack the dies.** Several DRAM dies sit on top of each other, joined by thousands of vertical connections called through-silicon vias.
 - **Widen the road.** An HBM3 stack talks over 1,024 data lines. A DDR5 module uses 64. HBM4 doubles the stack to 2,048.
-- **Move it closer.** The stacks sit beside the processor on the same package, so signals travel millimetres.
+- **Move it closer.** The stacks sit beside the processor on the same package, so signals travel millimeters.
 
 **The trade-offs**
 
